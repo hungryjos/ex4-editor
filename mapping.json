@@ -1,0 +1,6713 @@
+{
+  "_doc": "EX-4 SysEx mapping. Addresses: 4 x 7-bit, hex. 'offset' is relative to the base above it. status: confirmed | assumed | unknown.",
+  "message": {
+    "header": "F0 41 10 01 06 14",
+    "commands": {
+      "DT1": "12"
+    },
+    "checksum": "roland: (som(adres+data) + cs) mod 128 == 0",
+    "status": "confirmed"
+  },
+  "memory": {
+    "base_U001": "30 04 00 00",
+    "stride": "+4 on address byte 2 (7-bit carry); U128 = 34 00 00 00",
+    "size_bytes": 1731,
+    "status": "confirmed",
+    "fields": {
+      "name": {
+        "offset": "00 00 00",
+        "length": 16,
+        "encoding": "ascii, rechts aangevuld met spaties",
+        "status": "confirmed"
+      },
+      "MASTER MEM LEVEL": {
+        "offset": "02 00 04",
+        "encoding": "nib2",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 1,
+          "max": 200,
+          "add": 0,
+          "nibbles": 2
+        }
+      },
+      "MASTER BPM": {
+        "offset": "02 00 06",
+        "encoding": "nib2",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 40,
+          "max": 250,
+          "add": 0,
+          "nibbles": 2
+        }
+      },
+      "MASTER KEY": {
+        "offset": "02 00 08",
+        "encoding": "u8, chromatisch",
+        "values": [
+          "C (Am)",
+          "C# (A#m)",
+          "D (Bm)",
+          "Eb (Cm)",
+          "E (C#m)",
+          "F (Dm)",
+          "F# (D#m)",
+          "G (Em)",
+          "Ab (Fm)",
+          "A (F#m)",
+          "Bb (Gm)",
+          "B (G#m)"
+        ],
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "values": "self"
+        }
+      },
+      "MASTER CARRYOVER": {
+        "offset": "02 00 09",
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "MASTER TEMPO HOLD": {
+        "offset": "02 00 0a",
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "MASTER SEAM LEVEL": {
+        "offset": "02 00 0b",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MASTER ALL BYPASS": {
+        "offset": "02 00 0c",
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "assumed"
+      },
+      "FV PLACE": {
+        "offset": "02 00 03",
+        "encoding": "u8, index",
+        "values": [
+          "INPUT",
+          "FX1",
+          "FX2",
+          "FX3",
+          "FX4",
+          "SEND/RETURN",
+          "DIV(A)",
+          "DIV(B)",
+          "MIX",
+          "OUTPUT"
+        ],
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "values": "self"
+        }
+      },
+      "FV POSITION": {
+        "offset": "01 20 00",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FV MIN": {
+        "offset": "01 20 01",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FV MAX": {
+        "offset": "01 20 02",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FV CURVE": {
+        "offset": "01 20 03",
+        "encoding": "u8, index",
+        "values": [
+          "SLOW1",
+          "SLOW2",
+          "NORMAL",
+          "FAST"
+        ],
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "values": "self"
+        }
+      },
+      "NS1 SW": {
+        "offset": "01 30 00",
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "NS1 THRESHOLD": {
+        "offset": "01 30 01",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "NS1 RELEASE": {
+        "offset": "01 30 02",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "NS1 DETECT": {
+        "offset": "01 30 03",
+        "encoding": "u8, index",
+        "values": [
+          "INPUT",
+          "NS INPUT"
+        ],
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "values": "self"
+        }
+      },
+      "CHAIN": {
+        "offset": "00 10 00",
+        "encoding": "16 bytes: linked list; byte i = ID of the block that follows block i. 12-15 point to themselves (unused).",
+        "status": "confirmed",
+        "ids_vermoed": {
+          "0": "INPUT/OUTPUT (start and end of the chain)",
+          "1": "FX1",
+          "2": "FX2",
+          "3": "FX3",
+          "4": "FX4"
+        }
+      },
+      "SEND/RETURN": {
+        "offset": "01 70 00",
+        "encoding": "u8",
+        "status": "assumed"
+      },
+      "01 50 00": {
+        "offset": "01 50 00",
+        "encoding": "u8",
+        "status": "unknown"
+      },
+      "NS1 PLACE": {
+        "offset": "02 00 01",
+        "encoding": "u8, index (same list as FV PLACE)",
+        "values": [
+          "INPUT",
+          "FX1",
+          "FX2",
+          "FX3",
+          "FX4",
+          "SEND/RETURN",
+          "DIV(A)",
+          "DIV(B)",
+          "MIX",
+          "OUTPUT"
+        ],
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "values": "self"
+        }
+      },
+      "STRUCTURE": {
+        "offset": "02 00 00",
+        "encoding": "u8, index",
+        "values": [
+          "SERIAL1",
+          "SERIAL2",
+          "PARALLEL1",
+          "PARALLEL2",
+          "PARALLEL3"
+        ],
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "values": "self"
+        }
+      },
+      "NS2 PLACE": {
+        "offset": "02 00 02",
+        "encoding": "u8, index",
+        "values": [
+          "INPUT",
+          "FX1",
+          "FX2",
+          "FX3",
+          "FX4",
+          "SEND/RETURN",
+          "DIV(A)",
+          "DIV(B)",
+          "MIX",
+          "OUTPUT"
+        ],
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "values": "self"
+        }
+      },
+      "NS2 SW": {
+        "offset": "01 40 00",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "NS2 THRESHOLD": {
+        "offset": "01 40 01",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "NS2 RELEASE": {
+        "offset": "01 40 02",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "NS2 DETECT": {
+        "offset": "01 40 03",
+        "encoding": "u8, index",
+        "values": [
+          "INPUT",
+          "NS INPUT"
+        ],
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "values": "self"
+        }
+      },
+      "MIXER MODE": {
+        "offset": "01 60 00",
+        "encoding": "u8, index",
+        "values": [
+          "STEREO",
+          "PAN L/R"
+        ],
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "values": "self"
+        }
+      },
+      "MIXER A LEVEL": {
+        "offset": "01 60 01",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MIXER B LEVEL": {
+        "offset": "01 60 02",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MIXER A/B BALANCE": {
+        "offset": "01 60 03",
+        "encoding": "u8 0-100; shown as A:B = (100-value):value",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MIXER SPREAD": {
+        "offset": "01 60 04",
+        "encoding": "nib2, 0-200; 100 = 0:0 (midden)",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 200,
+          "add": 0,
+          "nibbles": 2
+        }
+      }
+    },
+    "fx_blocks": {
+      "_doc": "FX1-FX4. 'header' = [ON/OFF, TYPE]; 'params' = parameter block of 355 bytes (split over 243 + 112 data bytes).",
+      "FX1": {
+        "header": "00 20 00",
+        "params": "00 30 00"
+      },
+      "FX2": {
+        "header": "00 40 00",
+        "params": "00 50 00"
+      },
+      "FX3": {
+        "header": "00 60 00",
+        "params": "00 70 00"
+      },
+      "FX4": {
+        "header": "01 00 00",
+        "params": "01 10 00"
+      },
+      "status": "confirmed",
+      "header_fields": {
+        "on_off": {
+          "index": 0,
+          "range": [
+            0,
+            1
+          ],
+          "values": {
+            "0": "OFF",
+            "1": "ON"
+          },
+          "status": "confirmed"
+        },
+        "type": {
+          "index": 1,
+          "encoding": "typecode, zie fx_types",
+          "status": "confirmed"
+        }
+      },
+      "_params_note": "Changing the type only changes the TYPE byte; the parameter block keeps the settings of all types (confirmed)."
+    },
+    "memory_midi": {
+      "_doc": "MEMORY MIDI 1-4 at 02 10 00, 13 bytes per set (set n at +13·(n-1), assumed for 2-4)",
+      "fields": {
+        "CH": {
+          "offset": 0,
+          "encoding": "u8, 0 = OFF, 1-16 = CH1-CH16",
+          "status": "confirmed",
+          "values": [
+            "OFF",
+            "CH1",
+            "CH2",
+            "CH3",
+            "CH4",
+            "CH5",
+            "CH6",
+            "CH7",
+            "CH8",
+            "CH9",
+            "CH10",
+            "CH11",
+            "CH12",
+            "CH13",
+            "CH14",
+            "CH15",
+            "CH16"
+          ],
+          "ui": {
+            "kind": "list",
+            "values": "self"
+          }
+        },
+        "BANK MSB": {
+          "offset": 1,
+          "encoding": "nib2, 0 = OFF, otherwise = display",
+          "status": "confirmed",
+          "ui": {
+            "kind": "num",
+            "min": 1,
+            "max": 127,
+            "add": 0,
+            "nibbles": 2,
+            "off": 0
+          }
+        },
+        "BANK LSB": {
+          "offset": 3,
+          "encoding": "nib2, 0 = OFF, otherwise = display",
+          "status": "confirmed",
+          "ui": {
+            "kind": "num",
+            "min": 1,
+            "max": 127,
+            "add": 0,
+            "nibbles": 2,
+            "off": 0
+          }
+        },
+        "PC#": {
+          "offset": 5,
+          "encoding": "nib2, 0 = OFF, otherwise = display (1-128)",
+          "status": "confirmed",
+          "ui": {
+            "kind": "num",
+            "min": 1,
+            "max": 128,
+            "add": 0,
+            "nibbles": 2,
+            "off": 0
+          }
+        },
+        "CC1#": {
+          "offset": 7,
+          "encoding": "nib2, 0 = OFF, anders = CC + 1",
+          "status": "confirmed",
+          "ui": {
+            "kind": "num",
+            "min": 0,
+            "max": 127,
+            "add": 1,
+            "nibbles": 2,
+            "off": 0
+          }
+        },
+        "CC1 VALUE": {
+          "offset": 9,
+          "encoding": "u8 0-127",
+          "status": "confirmed",
+          "ui": {
+            "kind": "num",
+            "min": 0,
+            "max": 127,
+            "add": 0
+          }
+        },
+        "CC2#": {
+          "offset": 10,
+          "encoding": "nib2, 0 = OFF, anders = CC + 1",
+          "status": "confirmed",
+          "ui": {
+            "kind": "num",
+            "min": 0,
+            "max": 127,
+            "add": 1,
+            "nibbles": 2,
+            "off": 0
+          }
+        },
+        "CC2 VALUE": {
+          "offset": 12,
+          "encoding": "u8 0-127",
+          "status": "confirmed",
+          "ui": {
+            "kind": "num",
+            "min": 0,
+            "max": 127,
+            "add": 0
+          }
+        }
+      }
+    },
+    "assign": {
+      "_doc": "ASSIGN 1-8: 22 bytes each at 02 20, 02 30, 02 40, 02 50, 02 60, 02 70, 03 00, 03 10",
+      "fields": {
+        "SW": {
+          "offset": 0,
+          "encoding": "u8 0/1",
+          "status": "assumed",
+          "ui": {
+            "kind": "bool"
+          }
+        },
+        "PREF?": {
+          "offset": 5,
+          "encoding": "u8",
+          "status": "assumed"
+        },
+        "SOURCE": {
+          "offset": 3,
+          "encoding": "u8, index: PDL1 0 … WAVE PEDAL 6, then CC#1-31, CC#64-95 (order of the parameter guide)",
+          "status": "assumed",
+          "values": [
+            "PDL1",
+            "PDL2",
+            "CTL1(3)",
+            "CTL2(4)",
+            "EXP",
+            "INT PEDAL",
+            "WAVE PEDAL",
+            "CC#1",
+            "CC#2",
+            "CC#3",
+            "CC#4",
+            "CC#5",
+            "CC#6",
+            "CC#7",
+            "CC#8",
+            "CC#9",
+            "CC#10",
+            "CC#11",
+            "CC#12",
+            "CC#13",
+            "CC#14",
+            "CC#15",
+            "CC#16",
+            "CC#17",
+            "CC#18",
+            "CC#19",
+            "CC#20",
+            "CC#21",
+            "CC#22",
+            "CC#23",
+            "CC#24",
+            "CC#25",
+            "CC#26",
+            "CC#27",
+            "CC#28",
+            "CC#29",
+            "CC#30",
+            "CC#31",
+            "CC#64",
+            "CC#65",
+            "CC#66",
+            "CC#67",
+            "CC#68",
+            "CC#69",
+            "CC#70",
+            "CC#71",
+            "CC#72",
+            "CC#73",
+            "CC#74",
+            "CC#75",
+            "CC#76",
+            "CC#77",
+            "CC#78",
+            "CC#79",
+            "CC#80",
+            "CC#81",
+            "CC#82",
+            "CC#83",
+            "CC#84",
+            "CC#85",
+            "CC#86",
+            "CC#87",
+            "CC#88",
+            "CC#89",
+            "CC#90",
+            "CC#91",
+            "CC#92",
+            "CC#93",
+            "CC#94",
+            "CC#95"
+          ],
+          "ui": {
+            "kind": "list",
+            "values": "self"
+          }
+        },
+        "ASSIGN MODE": {
+          "offset": 4,
+          "encoding": "u8: PRESET 0, MANUAL 1",
+          "status": "confirmed",
+          "values": [
+            "PRESET",
+            "MANUAL"
+          ],
+          "ui": {
+            "kind": "list",
+            "values": "self"
+          }
+        },
+        "PRESET": {
+          "offset": 2,
+          "encoding": "u8, index in the preset list of the parameter guide (ALL BYPASS 0 … FX4 PEDALBEND 25)",
+          "status": "confirmed",
+          "values": [
+            "ALL BYPASS",
+            "MEMORY É",
+            "MEMORY Ç",
+            "MEMORY/MANUAL",
+            "TAP TEMPO",
+            "FX1 OFF/ON",
+            "FX2 OFF/ON",
+            "FX3 OFF/ON",
+            "FX4 OFF/ON",
+            "SND/RTN OFF/ON",
+            "FX1 TRIGGER",
+            "FX2 TRIGGER",
+            "FX3 TRIGGER",
+            "FX4 TRIGGER",
+            "NS1 OFF/ON",
+            "NS2 OFF/ON",
+            "MIX AB BALANCE",
+            "FV PDL POSITION",
+            "FX1 WAH",
+            "FX2 WAH",
+            "FX3 WAH",
+            "FX4 WAH",
+            "FX1 PEDALBEND",
+            "FX2 PEDALBEND",
+            "FX3 PEDALBEND",
+            "FX4 PEDALBEND"
+          ],
+          "ui": {
+            "kind": "list",
+            "values": "self"
+          }
+        },
+        "MODE": {
+          "offset": 1,
+          "encoding": "u8: TOGGLE 0, MOMENT 1 (only with ASSIGN MODE = MANUAL)",
+          "status": "confirmed",
+          "values": [
+            "TOGGLE",
+            "MOMENT"
+          ],
+          "ui": {
+            "kind": "list",
+            "values": "self"
+          }
+        },
+        "TARGET": {
+          "offset": 6,
+          "length": 3,
+          "encoding": "nib3 = position in the TARGET list of the parameter guide (FUNCTION 0-3, FX1 ON/OFF 4, FX1 FX TYPE 5, …; 337 per FX)",
+          "status": "confirmed",
+          "ui": {
+            "kind": "readonly",
+            "nibbles": 3
+          }
+        },
+        "MIN": {
+          "offset": 9,
+          "length": 4,
+          "encoding": "nib4",
+          "status": "confirmed",
+          "ui": {
+            "kind": "readonly",
+            "nibbles": 4
+          }
+        },
+        "MAX": {
+          "offset": 13,
+          "length": 4,
+          "encoding": "nib4",
+          "status": "confirmed",
+          "ui": {
+            "kind": "readonly",
+            "nibbles": 4
+          }
+        },
+        "17-21": {
+          "offset": 17,
+          "length": 5,
+          "status": "unknown"
+        }
+      }
+    }
+  },
+  "fx_types": {
+    "_doc": "Type code -> name. Differs from the order in the parameter guide; each code confirmed separately.",
+    "0x00": {
+      "name": "COMPRESSOR",
+      "status": "confirmed"
+    },
+    "0x01": {
+      "name": "LIMITER",
+      "status": "confirmed"
+    },
+    "0x02": {
+      "name": "ENHANCER",
+      "status": "confirmed"
+    },
+    "0x03": {
+      "name": "TOUCH WAH",
+      "status": "confirmed"
+    },
+    "0x04": {
+      "name": "BASS TOUCH WAH",
+      "status": "confirmed"
+    },
+    "0x05": {
+      "name": "AUTO WAH",
+      "status": "confirmed"
+    },
+    "0x06": {
+      "name": "WAH",
+      "status": "confirmed"
+    },
+    "0x07": {
+      "name": "DEFRETTER",
+      "status": "confirmed"
+    },
+    "0x08": {
+      "name": "BASS DEFRETTER",
+      "status": "confirmed"
+    },
+    "0x09": {
+      "name": "ENV FILTER",
+      "status": "confirmed"
+    },
+    "0x0A": {
+      "name": "GUITAR SYNTH",
+      "status": "confirmed"
+    },
+    "0x0B": {
+      "name": "BASS SYNTH",
+      "status": "confirmed"
+    },
+    "0x0C": {
+      "name": "SLOW GEAR",
+      "status": "confirmed"
+    },
+    "0x0D": {
+      "name": "BASS SLOW GEAR",
+      "status": "confirmed"
+    },
+    "0x0E": {
+      "name": "AC. GTR SIM",
+      "status": "confirmed"
+    },
+    "0x0F": {
+      "name": "AC BASS",
+      "status": "confirmed"
+    },
+    "0x10": {
+      "name": "AC RESO",
+      "status": "confirmed"
+    },
+    "0x11": {
+      "name": "SITAR SIM",
+      "status": "confirmed"
+    },
+    "0x12": {
+      "name": "FEEDBACKER",
+      "status": "confirmed"
+    },
+    "0x13": {
+      "name": "OD/DS",
+      "status": "confirmed"
+    },
+    "0x14": {
+      "name": "PARA EQ",
+      "status": "confirmed"
+    },
+    "0x15": {
+      "name": "GEQ",
+      "status": "confirmed"
+    },
+    "0x16": {
+      "name": "CHORUS",
+      "status": "confirmed"
+    },
+    "0x17": {
+      "name": "FLANGER",
+      "status": "confirmed"
+    },
+    "0x18": {
+      "name": "BASS FLANGER",
+      "status": "confirmed"
+    },
+    "0x19": {
+      "name": "PHASER",
+      "status": "confirmed"
+    },
+    "0x1A": {
+      "name": "BASS PHASER",
+      "status": "confirmed"
+    },
+    "0x1B": {
+      "name": "SCRIPT PH",
+      "status": "confirmed"
+    },
+    "0x1C": {
+      "name": "CLASSIC-VIBE",
+      "status": "confirmed"
+    },
+    "0x1D": {
+      "name": "ROTARY",
+      "status": "confirmed"
+    },
+    "0x1E": {
+      "name": "VIBRATO",
+      "status": "confirmed"
+    },
+    "0x1F": {
+      "name": "TREMOLO",
+      "status": "confirmed"
+    },
+    "0x20": {
+      "name": "SLICER",
+      "status": "confirmed"
+    },
+    "0x21": {
+      "name": "PAN",
+      "status": "confirmed"
+    },
+    "0x22": {
+      "name": "RING MOD",
+      "status": "confirmed"
+    },
+    "0x23": {
+      "name": "HUMANIZER",
+      "status": "confirmed"
+    },
+    "0x24": {
+      "name": "PITCH SHIFT",
+      "status": "confirmed"
+    },
+    "0x25": {
+      "name": "HARMONIST",
+      "status": "confirmed"
+    },
+    "0x26": {
+      "name": "OCTAVE",
+      "status": "confirmed"
+    },
+    "0x27": {
+      "name": "BASS OCTAVE",
+      "status": "confirmed"
+    },
+    "0x28": {
+      "name": "HEAVY OCT",
+      "status": "confirmed"
+    },
+    "0x29": {
+      "name": "S-BEND",
+      "status": "confirmed"
+    },
+    "0x2A": {
+      "name": "PEDAL BEND",
+      "status": "confirmed"
+    },
+    "0x2B": {
+      "name": "TUNE DOWN",
+      "status": "confirmed"
+    },
+    "0x2C": {
+      "name": "DELAY",
+      "status": "confirmed"
+    },
+    "0x2D": {
+      "name": "REVERB",
+      "status": "confirmed"
+    }
+  },
+  "fx_params": {
+    "_doc": "Per FX type: byte offset (decimal) inside the 355-byte parameter block. Encoding 'u8' = 1 byte, value = display; 'nibN' = N bytes of 4 bits each (MSB first).",
+    "COMPRESSOR": {
+      "TYPE": {
+        "offset": 0,
+        "values": [
+          "BOSS COMP",
+          "D-COMP",
+          "ORANGE",
+          "X-COMP",
+          "STEREO",
+          "X-BASS"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "SUSTAIN": {
+        "offset": 1,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "ATTACK": {
+        "offset": 3,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 4,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TONE": {
+        "offset": 5,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "RATIO": {
+        "offset": 6,
+        "range": "1:1 - INF:1",
+        "encoding": "u8, index in value_tables.RATIO",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "RATIO"
+        }
+      },
+      "DIRECT": {
+        "offset": 7,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "THRESHOLD": {
+        "offset": 2,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        },
+        "only_for": [
+          "X-BASS"
+        ]
+      }
+    },
+    "OD/DS": {
+      "TYPE": {
+        "offset": 116,
+        "values": [
+          "MID BOOST",
+          "CLEAN BST",
+          "TREBLE BST",
+          "NATURAL OD",
+          "WARM OD",
+          "BLUES OD",
+          "OVERDRIVE",
+          "CRUNCH",
+          "T-SCREAM",
+          "TURBO OD",
+          "CENTA OD",
+          "X-OD",
+          "DIST",
+          "A-DIST",
+          "FAT DS",
+          "LEAD DS",
+          "RAT",
+          "GUV DS",
+          "DIST+",
+          "X-DIST",
+          "METAL DS",
+          "METAL ZONE",
+          "HVY METAL",
+          "METAL CORE",
+          "OCT FUZZ",
+          "60S FUZZ",
+          "MUFF FUZZ",
+          "BASS OD",
+          "X-BASS OD",
+          "BASS DS",
+          "BASS DI",
+          "SA DI DRIVE",
+          "HI BAND DRV",
+          "BASS MT",
+          "BASS FUZZ"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "DRIVE": {
+        "offset": 117,
+        "range": [
+          1,
+          120
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 1,
+          "max": 120,
+          "add": 0
+        }
+      },
+      "TONE": {
+        "offset": 118,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "LEVEL": {
+        "offset": 119,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "BOTTOM": {
+        "offset": 120,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "DIRECT": {
+        "offset": 121,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "SOLO SW": {
+        "offset": 122,
+        "range": [
+          0,
+          1
+        ],
+        "values": {
+          "0": "OFF",
+          "1": "ON"
+        },
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "SOLO LEVEL": {
+        "offset": 123,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "DELAY": {
+      "TYPE": {
+        "offset": 297,
+        "values": [
+          "STANDARD",
+          "PAN",
+          "REVERSE",
+          "ANALOG",
+          "SPACE ECHO",
+          "BIN ECHO",
+          "GIGA DELAY",
+          "VINT.DIGITAL",
+          "SLOW ATTACK",
+          "SHIMMER",
+          "WARP",
+          "TWIST",
+          "GLITCH"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "TIME": {
+        "offset": 298,
+        "length": 4,
+        "range": [
+          1,
+          2000
+        ],
+        "unit": "ms",
+        "encoding": "nib4",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 1,
+          "max": 2000,
+          "add": 0,
+          "unit": "ms",
+          "nibbles": 4,
+          "notes": {
+            "from": 2001,
+            "table": "BPM_NOTES",
+            "reverse": true
+          }
+        },
+        "only_for": [
+          "STANDARD",
+          "PAN",
+          "REVERSE",
+          "SPACE ECHO",
+          "BIN ECHO",
+          "GIGA DELAY",
+          "VINT.DIGITAL",
+          "SLOW ATTACK",
+          "SHIMMER",
+          "WARP"
+        ]
+      },
+      "FEEDBACK": {
+        "offset": 302,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        },
+        "only_for": [
+          "STANDARD",
+          "PAN",
+          "REVERSE",
+          "ANALOG",
+          "SPACE ECHO",
+          "BIN ECHO",
+          "GIGA DELAY",
+          "VINT.DIGITAL",
+          "SLOW ATTACK",
+          "SHIMMER"
+        ]
+      },
+      "LEVEL": {
+        "offset": 303,
+        "range": [
+          1,
+          120
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 1,
+          "max": 120,
+          "add": 0
+        },
+        "only_for": [
+          "STANDARD",
+          "PAN",
+          "REVERSE",
+          "ANALOG",
+          "SPACE ECHO",
+          "BIN ECHO",
+          "GIGA DELAY",
+          "VINT.DIGITAL",
+          "SLOW ATTACK",
+          "SHIMMER",
+          "WARP"
+        ]
+      },
+      "DIRECT": {
+        "offset": 304,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        },
+        "only_for": [
+          "STANDARD",
+          "PAN",
+          "REVERSE",
+          "ANALOG",
+          "SPACE ECHO",
+          "BIN ECHO",
+          "GIGA DELAY",
+          "VINT.DIGITAL",
+          "SLOW ATTACK",
+          "SHIMMER"
+        ]
+      },
+      "HIGH CUT": {
+        "offset": 305,
+        "encoding": "u8, index in value_tables.FREQ_20_12k5_FLAT",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "FREQ_20_12k5_FLAT"
+        },
+        "only_for": [
+          "STANDARD",
+          "PAN",
+          "REVERSE",
+          "ANALOG",
+          "SPACE ECHO",
+          "BIN ECHO",
+          "VINT.DIGITAL",
+          "SLOW ATTACK",
+          "SHIMMER"
+        ]
+      },
+      "MOD RATE": {
+        "offset": 306,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        },
+        "only_for": [
+          "STANDARD",
+          "ANALOG"
+        ]
+      },
+      "MOD DEPTH": {
+        "offset": 307,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        },
+        "only_for": [
+          "STANDARD",
+          "ANALOG"
+        ]
+      },
+      "HEAD": {
+        "offset": 314,
+        "values": [
+          "1",
+          "1+2",
+          "1+3",
+          "2+3",
+          "1+2+3"
+        ],
+        "only_for": [
+          "SPACE ECHO"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "WOW&FLUT": {
+        "offset": 315,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "SPACE ECHO",
+          "BIN ECHO"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "PITCH": {
+        "offset": 316,
+        "range": [
+          -24,
+          24
+        ],
+        "only_for": [
+          "SHIMMER"
+        ],
+        "encoding": "u8, value = display + 24",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -24,
+          "max": 24,
+          "add": 24
+        }
+      },
+      "BALANCE": {
+        "offset": 317,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "SHIMMER"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "PITCH FB": {
+        "offset": 318,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "SHIMMER"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TARGET": {
+        "offset": 331,
+        "values": [
+          "EFFECT",
+          "ALL"
+        ],
+        "only_for": [
+          "SLOW ATTACK"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "SENS": {
+        "offset": 332,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "SLOW ATTACK"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RISE TIME": {
+        "offset": 333,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "SLOW ATTACK"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "CURVE": {
+        "offset": 334,
+        "range": [
+          -50,
+          50
+        ],
+        "only_for": [
+          "SLOW ATTACK"
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "FILTER": {
+        "offset": 335,
+        "values": [
+          "OFF",
+          "ON"
+        ],
+        "only_for": [
+          "VINT.DIGITAL"
+        ],
+        "encoding": "u8, index",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "RANGE": {
+        "offset": 336,
+        "values": [
+          "8 kHz",
+          "17 kHz"
+        ],
+        "only_for": [
+          "VINT.DIGITAL"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "DELAY PHASE": {
+        "offset": 337,
+        "values": [
+          "NORMAL",
+          "INVERT"
+        ],
+        "only_for": [
+          "VINT.DIGITAL"
+        ],
+        "encoding": "u8, index",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "FB PHASE": {
+        "offset": 338,
+        "values": [
+          "NORMAL",
+          "INVERT"
+        ],
+        "only_for": [
+          "VINT.DIGITAL"
+        ],
+        "encoding": "u8, index",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "TAP TIME": {
+        "offset": 308,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "PAN"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "unit": "%"
+        }
+      },
+      "SELECTOR": {
+        "offset": 329,
+        "values": [
+          "ECHO",
+          "REPEAT",
+          "SWELL"
+        ],
+        "only_for": [
+          "BIN ECHO"
+        ],
+        "encoding": "u8, index",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "BIN HEAD": {
+        "offset": 328,
+        "values": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "1+2",
+          "2+3",
+          "3+4",
+          "1+3",
+          "2+4",
+          "1+2+3",
+          "2+3+4",
+          "1+2+3+4"
+        ],
+        "only_for": [
+          "BIN ECHO"
+        ],
+        "encoding": "u8, index",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "TONE": {
+        "offset": 330,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "GIGA DELAY"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TWIST MODE": {
+        "offset": 319,
+        "values": [
+          "RISE>FALL",
+          "RISE>FADE"
+        ],
+        "only_for": [
+          "TWIST"
+        ],
+        "encoding": "u8, index",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "TWIST RISE TIME": {
+        "offset": 321,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "TWIST"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FALL TIME": {
+        "offset": 322,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "TWIST"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TRIGGER": {
+        "offset": 320,
+        "range": [
+          0,
+          1
+        ],
+        "only_for": [
+          "WARP",
+          "TWIST",
+          "GLITCH"
+        ],
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "GLITCH TIME": {
+        "offset": 325,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "GLITCH"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "GLITCH": {
+        "offset": 326,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "GLITCH"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "GLITCH BALANCE": {
+        "offset": 327,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "GLITCH"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "_only_for_doc": "only_for = DELAY types (TYPE) for which the parameter is shown on screen; from the parameter guide footnotes, corrected with what the pedal shows",
+      "REVERSE TRIGGER": {
+        "offset": 309,
+        "range": [
+          0,
+          1
+        ],
+        "only_for": [
+          "REVERSE"
+        ],
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "ANALOG TIME": {
+        "offset": 310,
+        "length": 4,
+        "range": [
+          1,
+          1200
+        ],
+        "unit": "ms",
+        "only_for": [
+          "ANALOG"
+        ],
+        "encoding": "nib4",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 1,
+          "max": 1200,
+          "add": 0,
+          "unit": "ms",
+          "nibbles": 4,
+          "notes": {
+            "from": 1201,
+            "table": "BPM_NOTES",
+            "reverse": true
+          }
+        }
+      },
+      "FADE TIME": {
+        "offset": 323,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "TWIST"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TWIST LEVEL": {
+        "offset": 324,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "TWIST"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "REVERB": {
+      "TYPE": {
+        "offset": 339,
+        "values": [
+          "HALL S",
+          "HALL M",
+          "PLATE",
+          "ROOM S",
+          "ROOM L",
+          "AMBIENCE",
+          "SPRING",
+          "SHIMMER"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "TIME": {
+        "offset": 340,
+        "range": [
+          1,
+          100
+        ],
+        "display": "value/10 s (0.1-10.0 s)",
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0.1,
+          "max": 10.0,
+          "add": 0,
+          "scale": 0.1,
+          "unit": "s"
+        }
+      },
+      "TONE": {
+        "offset": 341,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "DENSITY": {
+        "offset": 342,
+        "range": [
+          1,
+          10
+        ],
+        "encoding": "u8, value = display - 1",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 1,
+          "max": 10,
+          "add": -1
+        }
+      },
+      "LEVEL": {
+        "offset": 343,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "PRE-DELAY": {
+        "offset": 344,
+        "length": 2,
+        "range": [
+          0,
+          200
+        ],
+        "unit": "ms",
+        "encoding": "nib2",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 200,
+          "add": 0,
+          "unit": "ms",
+          "nibbles": 2
+        }
+      },
+      "LOW CUT": {
+        "offset": 346,
+        "encoding": "u8, index in value_tables.FLAT_FREQ_20_12k5",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "FLAT_FREQ_20_12k5"
+        }
+      },
+      "HIGH CUT": {
+        "offset": 347,
+        "encoding": "u8, index in value_tables.FREQ_20_12k5_FLAT",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 15,
+          "table": "FREQ_20_12k5_FLAT"
+        }
+      },
+      "LOW DAMP": {
+        "offset": 348,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "HIGH DAMP": {
+        "offset": 349,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "DIRECT": {
+        "offset": 350,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "PITCH 1": {
+        "offset": 351,
+        "range": [
+          -24,
+          24
+        ],
+        "only_for": [
+          "SHIMMER"
+        ],
+        "encoding": "u8, value = display + 24",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -24,
+          "max": 24,
+          "add": 24
+        }
+      },
+      "PITCH 2": {
+        "offset": 353,
+        "range": [
+          -24,
+          24
+        ],
+        "only_for": [
+          "SHIMMER"
+        ],
+        "encoding": "u8, value = display + 24",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -24,
+          "max": 24,
+          "add": 24
+        }
+      },
+      "PITCH LVL 1": {
+        "offset": 352,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "SHIMMER"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "PITCH LVL 2": {
+        "offset": 354,
+        "range": [
+          0,
+          100
+        ],
+        "only_for": [
+          "SHIMMER"
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "_ui_doc": "ui.kind num: stored = round(display/scale) + add (scale defaults to 1), over 'nibbles' bytes of 4 bits if given. list: index in values/table from min_index; 'known' = only these indexes are known. bool: 0/1.",
+    "CHORUS": {
+      "TYPE": {
+        "offset": 146,
+        "values": [
+          "MONO",
+          "DIR/EFX",
+          "STEREO"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "RATE": {
+        "offset": 147,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 148,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 149,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "PRE-DELAY": {
+        "offset": 150,
+        "range": [
+          0,
+          80
+        ],
+        "display": "value x 0.5 ms (0.0-40.0 ms)",
+        "encoding": "u8, value = ms x 2",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 40,
+          "add": 0,
+          "scale": 0.5,
+          "unit": "ms"
+        }
+      },
+      "WAVEFORM": {
+        "offset": 151,
+        "values": [
+          "TRI",
+          "SINE"
+        ],
+        "encoding": "u8, index in values",
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "LOW CUT": {
+        "offset": 152,
+        "encoding": "u8, index in value_tables.FLAT_FREQ_20_12k5",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "FLAT_FREQ_20_12k5"
+        }
+      },
+      "HIGH CUT": {
+        "offset": 153,
+        "encoding": "u8, index in value_tables.FREQ_20_12k5_FLAT",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "FREQ_20_12k5_FLAT"
+        }
+      },
+      "?154": {
+        "offset": 154,
+        "range": [
+          0,
+          1
+        ],
+        "encoding": "u8",
+        "status": "unknown"
+      },
+      "DIRECT": {
+        "offset": 155,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "FLANGER": {
+      "RATE": {
+        "offset": 156,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 157,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 162,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MANUAL": {
+        "offset": 159,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RESO": {
+        "offset": 158,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 163,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LOW CUT": {
+        "offset": 160,
+        "encoding": "u8, index in value_tables.FLAT_FREQ_20_12k5",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "FLAT_FREQ_20_12k5"
+        }
+      },
+      "STEP RATE": {
+        "offset": 161,
+        "range": [
+          0,
+          119
+        ],
+        "encoding": "u8: 0 = OFF, 1-101 = 0-100, 102-119 = BPM_NOTES",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 1,
+          "off": 0,
+          "notes": {
+            "from": 102,
+            "table": "BPM_NOTES"
+          }
+        }
+      }
+    },
+    "BASS FLANGER": {
+      "RATE": {
+        "offset": 164,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 165,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 170,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MANUAL": {
+        "offset": 167,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RESO": {
+        "offset": 166,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 171,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LOW CUT": {
+        "offset": 168,
+        "encoding": "u8, index in value_tables.FLAT_FREQ_20_12k5",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "FLAT_FREQ_20_12k5"
+        }
+      },
+      "STEP RATE": {
+        "offset": 169,
+        "range": [
+          0,
+          119
+        ],
+        "encoding": "u8: 0 = OFF, 1-101 = 0-100, 102-119 = BPM_NOTES",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 1,
+          "off": 0,
+          "notes": {
+            "from": 102,
+            "table": "BPM_NOTES"
+          }
+        }
+      }
+    },
+    "PHASER": {
+      "RATE": {
+        "offset": 173,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 174,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 178,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "STAGE": {
+        "offset": 172,
+        "values": [
+          "4 STAGE",
+          "8 STAGE",
+          "12 STAGE"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "RESO": {
+        "offset": 175,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MANUAL": {
+        "offset": 176,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 179,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "STEP RATE": {
+        "offset": 177,
+        "range": [
+          0,
+          119
+        ],
+        "encoding": "u8: 0 = OFF, 1-101 = 0-100, 102-119 = BPM_NOTES",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 1,
+          "off": 0,
+          "notes": {
+            "from": 102,
+            "table": "BPM_NOTES"
+          }
+        }
+      }
+    },
+    "BASS PHASER": {
+      "RATE": {
+        "offset": 181,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 182,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 186,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "STAGE": {
+        "offset": 180,
+        "values": [
+          "4 STAGE",
+          "8 STAGE",
+          "12 STAGE"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "RESO": {
+        "offset": 183,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MANUAL": {
+        "offset": 184,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 187,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "STEP RATE": {
+        "offset": 185,
+        "range": [
+          0,
+          119
+        ],
+        "encoding": "u8: 0 = OFF, 1-101 = 0-100, 102-119 = BPM_NOTES",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 1,
+          "off": 0,
+          "notes": {
+            "from": 102,
+            "table": "BPM_NOTES"
+          }
+        }
+      }
+    },
+    "SCRIPT PH": {
+      "RATE": {
+        "offset": 188,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 189,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 190,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 191,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "CLASSIC-VIBE": {
+      "RATE": {
+        "offset": 193,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 194,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 195,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MODE": {
+        "offset": 192,
+        "values": [
+          "CHORUS",
+          "VIBRATO"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      }
+    },
+    "ROTARY": {
+      "SPEED SELECT": {
+        "offset": 196,
+        "values": [
+          "SLOW",
+          "FAST"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "SLOW RATE": {
+        "offset": 197,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "FAST RATE": {
+        "offset": 198,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "LEVEL": {
+        "offset": 199,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RISE TIME": {
+        "offset": 200,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FALL TIME": {
+        "offset": 201,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MIC DISTANCE": {
+        "offset": 202,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "BALANCE": {
+        "offset": 203,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DRIVE": {
+        "offset": 204,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 205,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "VIBRATO": {
+      "RATE": {
+        "offset": 206,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 207,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 210,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RISE TIME": {
+        "offset": 208,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TRIGGER": {
+        "offset": 209,
+        "range": [
+          0,
+          1
+        ],
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      }
+    },
+    "TREMOLO": {
+      "RATE": {
+        "offset": 211,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 212,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 214,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "WAVEFORM": {
+        "offset": 213,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TRIGGER": {
+        "offset": 215,
+        "range": [
+          0,
+          1
+        ],
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "RISE TIME": {
+        "offset": 216,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 217,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "SLICER": {
+      "PATTERN": {
+        "offset": 218,
+        "values": [
+          "P01",
+          "P02",
+          "P03",
+          "P04",
+          "P05",
+          "P06",
+          "P07",
+          "P08",
+          "P09",
+          "P10",
+          "P11",
+          "P12",
+          "P13",
+          "P14",
+          "P15",
+          "P16",
+          "P17",
+          "P18",
+          "P19",
+          "P20"
+        ],
+        "encoding": "u8, index (P01 = 0)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "RATE": {
+        "offset": 219,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "LEVEL": {
+        "offset": 221,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "ATTACK": {
+        "offset": 222,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DUTY": {
+        "offset": 223,
+        "range": [
+          1,
+          99
+        ],
+        "encoding": "u8, value = display - 1",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 1,
+          "max": 99,
+          "add": -1
+        }
+      },
+      "TRIGGER": {
+        "offset": 220,
+        "range": [
+          0,
+          1
+        ],
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "DIRECT": {
+        "offset": 224,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "PAN": {
+      "RATE": {
+        "offset": 225,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 226,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 228,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "WAVEFORM": {
+        "offset": 227,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 229,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "RING MOD": {
+      "FREQ": {
+        "offset": 231,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MOD RATE": {
+        "offset": 232,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "MOD DEPTH": {
+        "offset": 233,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 234,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 235,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "INTELLIGENT": {
+        "offset": 230,
+        "range": [
+          0,
+          1
+        ],
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      }
+    },
+    "HUMANIZER": {
+      "MODE": {
+        "offset": 236,
+        "values": [
+          "PICKING",
+          "AUTO"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "VOWEL1": {
+        "offset": 237,
+        "values": [
+          "a",
+          "e",
+          "i",
+          "o",
+          "u"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "VOWEL2": {
+        "offset": 238,
+        "values": [
+          "a",
+          "e",
+          "i",
+          "o",
+          "u"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "SENS": {
+        "offset": 239,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RATE": {
+        "offset": 240,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 241,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 243,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "?242": {
+        "offset": 242,
+        "status": "unknown"
+      }
+    },
+    "PITCH SHIFT": {
+      "VOICE": {
+        "offset": 244,
+        "values": [
+          "1 VOICE",
+          "2 MONO",
+          "2 STEREO"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "1: PITCH": {
+        "offset": 245,
+        "range": [
+          -24,
+          24
+        ],
+        "encoding": "u8, value = display + 24",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -24,
+          "max": 24,
+          "add": 24
+        }
+      },
+      "1: LEVEL": {
+        "offset": 253,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "1: MODE": {
+        "offset": 247,
+        "values": [
+          "FAST",
+          "MEDIUM",
+          "SLOW",
+          "MONO"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "1: FINE": {
+        "offset": 246,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "1: PRE-DELAY": {
+        "offset": 248,
+        "length": 4,
+        "range": [
+          0,
+          300
+        ],
+        "unit": "ms",
+        "encoding": "nib4",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 300,
+          "add": 0,
+          "unit": "ms",
+          "nibbles": 4,
+          "notes": {
+            "from": 301,
+            "table": "BPM_NOTES",
+            "reverse": true
+          }
+        }
+      },
+      "1: FEEDBACK": {
+        "offset": 252,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "2: PITCH": {
+        "offset": 254,
+        "range": [
+          -24,
+          24
+        ],
+        "encoding": "u8, value = display + 24",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -24,
+          "max": 24,
+          "add": 24
+        }
+      },
+      "2: LEVEL": {
+        "offset": 261,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "2: MODE": {
+        "offset": 256,
+        "values": [
+          "FAST",
+          "MEDIUM",
+          "SLOW",
+          "MONO"
+        ],
+        "encoding": "u8, index in values (order of the parameter guide)",
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "2: FINE": {
+        "offset": 255,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "2: PRE-DELAY": {
+        "offset": 257,
+        "length": 4,
+        "range": [
+          0,
+          300
+        ],
+        "unit": "ms",
+        "encoding": "nib4",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 300,
+          "add": 0,
+          "unit": "ms",
+          "nibbles": 4,
+          "notes": {
+            "from": 301,
+            "table": "BPM_NOTES",
+            "reverse": true
+          }
+        }
+      },
+      "DIRECT": {
+        "offset": 262,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "HARMONIST": {
+      "VOICE": {
+        "offset": 263,
+        "values": [
+          "1 VOICE",
+          "2 MONO",
+          "2 STEREO"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "1: HARMONY": {
+        "offset": 264,
+        "encoding": "u8, index in value_tables.HARMONY",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "HARMONY"
+        }
+      },
+      "1: LEVEL": {
+        "offset": 265,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "1: PRE-DELAY": {
+        "offset": 266,
+        "length": 4,
+        "range": [
+          0,
+          300
+        ],
+        "unit": "ms",
+        "encoding": "nib4",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 300,
+          "add": 0,
+          "unit": "ms",
+          "nibbles": 4,
+          "notes": {
+            "from": 301,
+            "table": "BPM_NOTES",
+            "reverse": true
+          }
+        }
+      },
+      "1: FEEDBACK": {
+        "offset": 270,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "2: HARMONY": {
+        "offset": 271,
+        "encoding": "u8, index in value_tables.HARMONY",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "HARMONY"
+        }
+      },
+      "2: LEVEL": {
+        "offset": 272,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "2: PRE-DELAY": {
+        "offset": 273,
+        "length": 4,
+        "range": [
+          0,
+          300
+        ],
+        "unit": "ms",
+        "encoding": "nib4",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 300,
+          "add": 0,
+          "unit": "ms",
+          "nibbles": 4,
+          "notes": {
+            "from": 301,
+            "table": "BPM_NOTES",
+            "reverse": true
+          }
+        }
+      },
+      "DIRECT": {
+        "offset": 277,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "OCTAVE": {
+      "-2 OCT": {
+        "offset": 279,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "-1 OCT": {
+        "offset": 278,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 280,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "BASS OCTAVE": {
+      "-2 OCT": {
+        "offset": 282,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "-1 OCT": {
+        "offset": 281,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 283,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "HEAVY OCT": {
+      "-2 OCT": {
+        "offset": 285,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "-1 OCT": {
+        "offset": 284,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 286,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "S-BEND": {
+      "PITCH": {
+        "offset": 288,
+        "values": [
+          "-3oct",
+          "-2oct",
+          "-1oct",
+          "+1oct",
+          "+2oct",
+          "+3oct",
+          "+4oct"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "RISE TIME": {
+        "offset": 289,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TRIGGER": {
+        "offset": 287,
+        "range": [
+          0,
+          1
+        ],
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "FALL TIME": {
+        "offset": 290,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "PEDAL BEND": {
+      "PITCH MIN": {
+        "offset": 291,
+        "range": [
+          -24,
+          24
+        ],
+        "encoding": "u8, value = display + 24",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -24,
+          "max": 24,
+          "add": 24
+        }
+      },
+      "PITCH MAX": {
+        "offset": 292,
+        "range": [
+          -24,
+          24
+        ],
+        "encoding": "u8, value = display + 24",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -24,
+          "max": 24,
+          "add": 24
+        }
+      },
+      "PDL POS": {
+        "offset": 293,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 294,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 295,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "TUNE DOWN": {
+      "PITCH": {
+        "offset": 296,
+        "range": [
+          -12,
+          0
+        ],
+        "encoding": "u8, value = display + 12",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -12,
+          "max": 0,
+          "add": 12
+        }
+      }
+    },
+    "LIMITER": {
+      "TYPE": {
+        "offset": 8,
+        "values": [
+          "BOSS",
+          "RACK 160D",
+          "VTG RACK U"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "ATTACK": {
+        "offset": 12,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "THRESHOLD": {
+        "offset": 9,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 11,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RATIO": {
+        "offset": 10,
+        "encoding": "u8, index in value_tables.RATIO",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "RATIO"
+        }
+      },
+      "RELEASE": {
+        "offset": 13,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "ENHANCER": {
+      "SENS": {
+        "offset": 14,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LOW": {
+        "offset": 15,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LOW FREQ": {
+        "offset": 17,
+        "encoding": "u8, index in value_tables.ENH_LOW_FREQ",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "ENH_LOW_FREQ"
+        }
+      },
+      "HIGH": {
+        "offset": 16,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "HIGH FREQ": {
+        "offset": 18,
+        "encoding": "u8, index in value_tables.ENH_HIGH_FREQ",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "ENH_HIGH_FREQ"
+        }
+      },
+      "LEVEL": {
+        "offset": 19,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "TOUCH WAH": {
+      "SENS": {
+        "offset": 22,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FREQ": {
+        "offset": 23,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 26,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FILTER": {
+        "offset": 20,
+        "values": [
+          "LPF",
+          "BPF",
+          "HPF"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "RESO": {
+        "offset": 24,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DECAY": {
+        "offset": 25,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "POLARITY": {
+        "offset": 21,
+        "values": [
+          "DOWN",
+          "UP"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "DIRECT": {
+        "offset": 27,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "BASS TOUCH WAH": {
+      "SENS": {
+        "offset": 30,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FREQ": {
+        "offset": 31,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 34,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FILTER": {
+        "offset": 28,
+        "values": [
+          "LPF",
+          "BPF"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "RESO": {
+        "offset": 32,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DECAY": {
+        "offset": 33,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "POLARITY": {
+        "offset": 29,
+        "values": [
+          "DOWN",
+          "UP"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "DIRECT": {
+        "offset": 35,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "AUTO WAH": {
+      "RATE": {
+        "offset": 38,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "assumed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0,
+          "notes": {
+            "from": 101,
+            "table": "BPM_NOTES"
+          }
+        }
+      },
+      "DEPTH": {
+        "offset": 39,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 41,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FILTER": {
+        "offset": 36,
+        "values": [
+          "LPF",
+          "BPF",
+          "HPF"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "FREQ": {
+        "offset": 37,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RESO": {
+        "offset": 40,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "WAVEFORM": {
+        "offset": 42,
+        "values": [
+          "TRI",
+          "SINE"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "DIRECT": {
+        "offset": 43,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "WAH": {
+      "WAH TYPE": {
+        "offset": 44,
+        "values": [
+          "CRY WAH",
+          "VO WAH",
+          "FAT WAH",
+          "LIGHT WAH",
+          "7STRING WAH",
+          "RESO WAH",
+          "BASS WAH"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "LEVEL": {
+        "offset": 45,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "POSITION": {
+        "offset": 47,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 46,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MIN": {
+        "offset": 48,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "MAX": {
+        "offset": 49,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "DEFRETTER": {
+      "SENS": {
+        "offset": 50,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TONE": {
+        "offset": 54,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "LEVEL": {
+        "offset": 55,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "ATTACK": {
+        "offset": 51,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DEPTH": {
+        "offset": 52,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RESO": {
+        "offset": 53,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 56,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "BASS DEFRETTER": {
+      "SENS": {
+        "offset": 57,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TONE": {
+        "offset": 59,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "LEVEL": {
+        "offset": 60,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "ATTACK": {
+        "offset": 58,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 61,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "ENV FILTER": {
+      "SENS": {
+        "offset": 62,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TONE": {
+        "offset": 63,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "PEAK": {
+        "offset": 64,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 65,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 66,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "GUITAR SYNTH": {
+      "TYPE": {
+        "offset": 67,
+        "values": [
+          "SAW",
+          "SQUARE"
+        ],
+        "encoding": "u8, index",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "FREQ": {
+        "offset": 68,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RESO": {
+        "offset": 69,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FILTER SENS": {
+        "offset": 70,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FILTER DECAY": {
+        "offset": 71,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FILTER DEPTH": {
+        "offset": 72,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 73,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 74,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "BASS SYNTH": {
+      "TYPE": {
+        "offset": 75,
+        "values": [
+          "SAW",
+          "SQUARE"
+        ],
+        "encoding": "u8, index",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "FREQ": {
+        "offset": 76,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RESO": {
+        "offset": 77,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FILTER SENS": {
+        "offset": 78,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FILTER DECAY": {
+        "offset": 79,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FILTER DEPTH": {
+        "offset": 80,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 81,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 82,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "SLOW GEAR": {
+      "SENS": {
+        "offset": 83,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RISE TIME": {
+        "offset": 84,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 85,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "BASS SLOW GEAR": {
+      "SENS": {
+        "offset": 86,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RISE TIME": {
+        "offset": 87,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 88,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "AC. GTR SIM": {
+      "BODY": {
+        "offset": 90,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LOW": {
+        "offset": 91,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "HIGH": {
+        "offset": 89,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "LEVEL": {
+        "offset": 92,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "AC BASS": {
+      "LOW": {
+        "offset": 93,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "HIGH": {
+        "offset": 94,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 95,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "AC RESO": {
+      "RESO": {
+        "offset": 97,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TONE": {
+        "offset": 98,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "LEVEL": {
+        "offset": 99,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TYPE": {
+        "offset": 96,
+        "values": [
+          "NATURAL",
+          "WIDE",
+          "BRIGHT"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      }
+    },
+    "SITAR SIM": {
+      "SENS": {
+        "offset": 100,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DEPTH": {
+        "offset": 101,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TONE": {
+        "offset": 102,
+        "range": [
+          -50,
+          50
+        ],
+        "encoding": "u8, value = display + 50",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -50,
+          "max": 50,
+          "add": 50
+        }
+      },
+      "RESO": {
+        "offset": 104,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "BUZZ": {
+        "offset": 105,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "LEVEL": {
+        "offset": 103,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "DIRECT": {
+        "offset": 106,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "FEEDBACKER": {
+      "MODE": {
+        "offset": 107,
+        "values": [
+          "NORMAL",
+          "OSC"
+        ],
+        "encoding": "u8, index (order of the parameter guide)",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "values": "self"
+        }
+      },
+      "DEPTH": {
+        "offset": 109,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "RISE TIME": {
+        "offset": 110,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "TRIGGER": {
+        "offset": 108,
+        "range": [
+          0,
+          1
+        ],
+        "encoding": "u8, 0 = OFF, 1 = ON",
+        "status": "confirmed",
+        "ui": {
+          "kind": "bool"
+        }
+      },
+      "OCT RISE TM": {
+        "offset": 111,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "FEEDBACK": {
+        "offset": 112,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "OCT F-BACK": {
+        "offset": 113,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "VIB RATE": {
+        "offset": 114,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      },
+      "VIB DEPTH": {
+        "offset": 115,
+        "range": [
+          0,
+          100
+        ],
+        "encoding": "u8",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": 0,
+          "max": 100,
+          "add": 0
+        }
+      }
+    },
+    "PARA EQ": {
+      "LEVEL": {
+        "offset": 126,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "LOW GAIN": {
+        "offset": 124,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "HIGH GAIN": {
+        "offset": 125,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "L MID FREQ": {
+        "offset": 127,
+        "encoding": "u8, index in value_tables.FREQ_20_12k5",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "FREQ_20_12k5"
+        }
+      },
+      "L MID Q": {
+        "offset": 128,
+        "encoding": "u8, index in value_tables.EQ_Q",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "EQ_Q"
+        }
+      },
+      "L MID GAIN": {
+        "offset": 129,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "H MID FREQ": {
+        "offset": 130,
+        "encoding": "u8, index in value_tables.FREQ_20_12k5",
+        "status": "assumed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "FREQ_20_12k5"
+        }
+      },
+      "H MID Q": {
+        "offset": 131,
+        "encoding": "u8, index in value_tables.EQ_Q",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "EQ_Q"
+        }
+      },
+      "H MID GAIN": {
+        "offset": 132,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "LOW CUT": {
+        "offset": 133,
+        "encoding": "u8, index in value_tables.FLAT_FREQ_20_12k5",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "FLAT_FREQ_20_12k5"
+        }
+      },
+      "HIGH CUT": {
+        "offset": 134,
+        "encoding": "u8, index in value_tables.FREQ_20_12k5_FLAT",
+        "status": "confirmed",
+        "ui": {
+          "kind": "list",
+          "min_index": 0,
+          "table": "FREQ_20_12k5_FLAT"
+        }
+      }
+    },
+    "GEQ": {
+      "31.5 Hz": {
+        "offset": 135,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "63 Hz": {
+        "offset": 136,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "125 Hz": {
+        "offset": 137,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "250 Hz": {
+        "offset": 138,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "500 Hz": {
+        "offset": 139,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "1 kHz": {
+        "offset": 140,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "2 kHz": {
+        "offset": 141,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "4 kHz": {
+        "offset": 142,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "8 kHz": {
+        "offset": 143,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "16 kHz": {
+        "offset": 144,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      },
+      "LEVEL": {
+        "offset": 145,
+        "range": [
+          -20,
+          20
+        ],
+        "unit": "dB",
+        "encoding": "u8, value = display + 20",
+        "status": "confirmed",
+        "ui": {
+          "kind": "num",
+          "min": -20,
+          "max": 20,
+          "add": 20,
+          "unit": "dB"
+        }
+      }
+    }
+  },
+  "value_tables": {
+    "FREQ_20_12k5_FLAT": {
+      "values": [
+        "20.0Hz",
+        "25.0Hz",
+        "31.5Hz",
+        "40.0Hz",
+        "50.0Hz",
+        "63.0Hz",
+        "80.0Hz",
+        "100Hz",
+        "125Hz",
+        "160Hz",
+        "200Hz",
+        "250Hz",
+        "315Hz",
+        "400Hz",
+        "500Hz",
+        "630Hz",
+        "800Hz",
+        "1.00kHz",
+        "1.25kHz",
+        "1.60kHz",
+        "2.00kHz",
+        "2.50kHz",
+        "3.15kHz",
+        "4.00kHz",
+        "5.00kHz",
+        "6.30kHz",
+        "8.00kHz",
+        "10.0kHz",
+        "12.5kHz",
+        "FLAT"
+      ],
+      "status": "assumed"
+    },
+    "FLAT_FREQ_20_12k5": {
+      "values": [
+        "FLAT",
+        "20.0Hz",
+        "25.0Hz",
+        "31.5Hz",
+        "40.0Hz",
+        "50.0Hz",
+        "63.0Hz",
+        "80.0Hz",
+        "100Hz",
+        "125Hz",
+        "160Hz",
+        "200Hz",
+        "250Hz",
+        "315Hz",
+        "400Hz",
+        "500Hz",
+        "630Hz",
+        "800Hz",
+        "1.00kHz",
+        "1.25kHz",
+        "1.60kHz",
+        "2.00kHz",
+        "2.50kHz",
+        "3.15kHz",
+        "4.00kHz",
+        "5.00kHz",
+        "6.30kHz",
+        "8.00kHz",
+        "10.0kHz",
+        "12.5kHz"
+      ],
+      "status": "assumed"
+    },
+    "BPM_NOTES": {
+      "_doc": "BPM notes from long to short, as on screen (D = dotted, T = triplet). Follows the number range: CHORUS RATE 101 = 2/1 … 118 = 1/32.",
+      "values": [
+        "2/1",
+        "1/1D",
+        "1/1",
+        "1/2D",
+        "1/1T",
+        "1/2",
+        "1/4D",
+        "1/2T",
+        "1/4",
+        "1/8D",
+        "1/4T",
+        "1/8",
+        "1/16D",
+        "1/8T",
+        "1/16",
+        "1/32D",
+        "1/16T",
+        "1/32"
+      ],
+      "status": "confirmed"
+    },
+    "HARMONY": {
+      "_doc": "HARMONIST HARMONY: -2oct … +2oct in toonladderstappen (29 waarden)",
+      "values": [
+        "-2oct",
+        "-14th",
+        "-13th",
+        "-12th",
+        "-11th",
+        "-10th",
+        "-9th",
+        "-oct",
+        "-7th",
+        "-6th",
+        "-5th",
+        "-4th",
+        "-3rd",
+        "-2nd",
+        "UNISON",
+        "+2nd",
+        "+3rd",
+        "+4th",
+        "+5th",
+        "+6th",
+        "+7th",
+        "+oct",
+        "+9th",
+        "+10th",
+        "+11th",
+        "+12th",
+        "+13th",
+        "+14th",
+        "+2oct"
+      ],
+      "status": "confirmed"
+    },
+    "RATIO": {
+      "_doc": "COMP/LIMITER RATIO (18 waarden)",
+      "values": [
+        "1:1",
+        "1.2:1",
+        "1.4:1",
+        "1.6:1",
+        "1.8:1",
+        "2:1",
+        "2.3:1",
+        "2.6:1",
+        "3:1",
+        "3.5:1",
+        "4:1",
+        "5:1",
+        "6:1",
+        "8:1",
+        "10:1",
+        "12:1",
+        "20:1",
+        "INF:1"
+      ],
+      "status": "confirmed"
+    },
+    "ENH_LOW_FREQ": {
+      "values": [
+        "31.5Hz",
+        "40.0Hz",
+        "50.0Hz",
+        "63.0Hz",
+        "80.0Hz",
+        "100Hz",
+        "125Hz"
+      ],
+      "status": "confirmed"
+    },
+    "ENH_HIGH_FREQ": {
+      "values": [
+        "800Hz",
+        "1.00kHz",
+        "1.25kHz",
+        "1.60kHz",
+        "2.00kHz",
+        "2.50kHz",
+        "3.15kHz",
+        "4.00kHz",
+        "5.00kHz",
+        "6.30kHz",
+        "8.00kHz"
+      ],
+      "status": "confirmed"
+    },
+    "EQ_Q": {
+      "values": [
+        "0.5",
+        "1",
+        "2",
+        "4",
+        "8",
+        "16"
+      ],
+      "status": "confirmed"
+    },
+    "FREQ_20_12k5": {
+      "_doc": "zoals FREQ_20_12k5_FLAT zonder FLAT (PARA EQ MID FREQ)",
+      "values": [
+        "20.0Hz",
+        "25.0Hz",
+        "31.5Hz",
+        "40.0Hz",
+        "50.0Hz",
+        "63.0Hz",
+        "80.0Hz",
+        "100Hz",
+        "125Hz",
+        "160Hz",
+        "200Hz",
+        "250Hz",
+        "315Hz",
+        "400Hz",
+        "500Hz",
+        "630Hz",
+        "800Hz",
+        "1.00kHz",
+        "1.25kHz",
+        "1.60kHz",
+        "2.00kHz",
+        "2.50kHz",
+        "3.15kHz",
+        "4.00kHz",
+        "5.00kHz",
+        "6.30kHz",
+        "8.00kHz",
+        "10.0kHz",
+        "12.5kHz"
+      ],
+      "status": "confirmed"
+    }
+  },
+  "fx_type_display_order": {
+    "_doc": "order in which the pedal lists the types (confirmed)",
+    "names": [
+      "COMPRESSOR",
+      "LIMITER",
+      "SLOW GEAR",
+      "BASS SLOW GEAR",
+      "PITCH SHIFT",
+      "HARMONIST",
+      "OCTAVE",
+      "BASS OCTAVE",
+      "HEAVY OCT",
+      "S-BEND",
+      "PEDAL BEND",
+      "TUNE DOWN",
+      "DEFRETTER",
+      "BASS DEFRETTER",
+      "AC. GTR SIM",
+      "AC RESO",
+      "AC BASS",
+      "SITAR SIM",
+      "GUITAR SYNTH",
+      "BASS SYNTH",
+      "OD/DS",
+      "PARA EQ",
+      "GEQ",
+      "ENHANCER",
+      "TOUCH WAH",
+      "BASS TOUCH WAH",
+      "AUTO WAH",
+      "WAH",
+      "ENV FILTER",
+      "FEEDBACKER",
+      "HUMANIZER",
+      "CHORUS",
+      "FLANGER",
+      "BASS FLANGER",
+      "PHASER",
+      "BASS PHASER",
+      "SCRIPT PH",
+      "CLASSIC-VIBE",
+      "ROTARY",
+      "VIBRATO",
+      "TREMOLO",
+      "PAN",
+      "RING MOD",
+      "SLICER",
+      "DELAY",
+      "REVERB"
+    ]
+  },
+  "system": {
+    "_doc": "SYSTEM area, base 10 00 00 00. The pedal stores it immediately (no WRITE).",
+    "fields": {
+      "MEM EXTENT MIN": {
+        "offset": "00 00 00",
+        "encoding": "nib2, 0 = U001",
+        "status": "confirmed"
+      },
+      "MEM EXTENT MAX": {
+        "offset": "00 00 02",
+        "encoding": "nib2, 119 = U120; default 255 (assumed: 128-255 = presets)",
+        "status": "confirmed"
+      },
+      "FOOTSW-instelling (aan/uit)": {
+        "offset": "00 00 04",
+        "encoding": "u8 0/1",
+        "status": "confirmed"
+      },
+      "EXP HOLD": {
+        "offset": "00 00 06",
+        "encoding": "u8 0/1",
+        "status": "confirmed"
+      },
+      "COLOR": {
+        "offset": "00 00 08",
+        "encoding": "u8, GREEN = 3",
+        "status": "confirmed"
+      },
+      "INPUT SETTING SET1-10": {
+        "offset": "00 10 00",
+        "status": "assumed"
+      },
+      "GLOBAL EQ SELECT": {
+        "offset": "00 20 00",
+        "encoding": "u8: 0 = OFF?, 1-3 = SET1-SET3",
+        "status": "assumed"
+      },
+      "GLOBAL EQ SET1/2/3": {
+        "offset": "00 30 00 / 00 40 00 / 00 50 00",
+        "encoding": "8 bytes: LOW GAIN (+20 dB), HIGH GAIN (+20), MID FREQ (FREQ_20_12k5), MID Q (EQ_Q), MID GAIN (+20), LOW CUT (FLAT_FREQ_20_12k5), HIGH CUT (FREQ_20_12k5_FLAT), LEVEL (+20)",
+        "status": "confirmed"
+      },
+      "MIDI CLOCK OUT": {
+        "offset": "00 60 03",
+        "encoding": "u8 0/1",
+        "status": "confirmed"
+      },
+      "PDL1 CC": {
+        "offset": "00 60 06",
+        "encoding": "u8, value = CC# (assumed)",
+        "status": "assumed"
+      },
+      "MIDI 00 60 00-02": {
+        "offset": "00 60 00",
+        "status": "assumed"
+      },
+      "SYSTEM-ASSIGN 1-8": {
+        "offset": "00 70 00 … 01 60 00",
+        "encoding": "23 bytes: byte 0 = PREF (0 MEMORY, 1 SYSTEM), bytes 1-22 = same layout as the memory ASSIGN",
+        "status": "confirmed"
+      }
+    }
+  }
+}

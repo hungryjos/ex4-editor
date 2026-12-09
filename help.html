@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EX-4 editor – How to</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { height: auto; display: block; }
+  .help { max-width: 760px; margin: 0 auto; padding: 8px 22px 60px; line-height: 1.55; }
+  .help h1 { font-size: 22px; margin: 22px 0 4px; }
+  .help h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: 30px 0 6px; }
+  .help li { margin: 4px 0; }
+  .help .note { border-left: 3px solid var(--warn); padding: 8px 14px; background: var(--panel); border-radius: 4px; }
+  .help a { color: var(--accent); }
+  .help b { color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">EX-4 <span>editor</span></div>
+  <div class="actions"><a class="btn" href="./">← Back to the editor</a></div>
+</header>
+
+<main class="help" style="display:block">
+  <h1>How to use the EX-4 editor</h1>
+  <p class="muted">An unofficial editor for the BOSS EX-4 that runs in your browser.</p>
+
+  <p class="note"><b>Use at your own risk.</b> This project is not affiliated with or endorsed by Roland Corporation
+  or BOSS. It writes directly to your pedal's memories, and parts of the data format are still guesswork.
+  Always make a backup first (step 2).</p>
+
+  <h2>1. Connect</h2>
+  <ol>
+    <li>Use <b>Chrome or Edge</b> on a computer. Safari and Firefox do not support Web MIDI with SysEx.</li>
+    <li>Connect the EX-4 to the computer with a USB cable and switch it on.</li>
+    <li>Click <b>Connect MIDI</b> and allow MIDI access (including SysEx) when the browser asks.</li>
+    <li>The editor reads the names of all 128 memories. This takes a few seconds and only reads.</li>
+  </ol>
+
+  <h2>2. Make a backup</h2>
+  <ol>
+    <li>Open <b>More → Read range from the pedal…</b>, keep U001 to U128 and click <b>Read</b>.</li>
+    <li>When it is done, choose <b>More → Save as .syx</b> and keep the file somewhere safe.</li>
+    <li>To look at a backup later without the pedal: <b>More → Open .syx…</b></li>
+  </ol>
+
+  <h2>3. Edit a memory</h2>
+  <ol>
+    <li>Click a memory in the list on the left. The editor reads its current content from the pedal.</li>
+    <li>Change effect types, parameters and the memory settings. Every change appears under <b>Changes</b>
+      on the right; <b>Undo all</b> puts everything back.</li>
+    <li>A small <b>?</b> next to a parameter means its meaning is not fully confirmed yet.</li>
+    <li>STRUCTURE and the PLACE fields are read-only: change those on the pedal itself.</li>
+  </ol>
+
+  <h2>4. Send it to the pedal</h2>
+  <ol>
+    <li>Click <b>Send to EX-4…</b>. A dialog lists every change and what will be sent. Nothing is sent
+      until you click <b>Send</b>.</li>
+    <li>The stored memory is overwritten right away; no WRITE is needed on the pedal.</li>
+    <li>Afterwards the editor reselects the memory with a Program Change, so the pedal uses the new sound.
+      For this, set <b>More → EX-4 MIDI channel</b> to the RX channel of your EX-4 (default 1).</li>
+  </ol>
+
+  <h2>Live editing (optional)</h2>
+  <ul>
+    <li><b>More → Live (temporary sound)…</b> reads the sound the pedal is playing now. Every change you make
+      is then heard immediately, without touching your stored memories.</li>
+    <li>Happy with it? <b>Store in memory…</b> saves it to a memory of your choice (with a confirmation dialog).
+      Or press WRITE on the pedal.</li>
+    <li>Click the Live button again to stop.</li>
+  </ul>
+
+  <h2>Troubleshooting</h2>
+  <ul>
+    <li><b>“MIDI: no EX-4”</b>: check the USB cable, switch the pedal on, then reload the page and connect again.
+      Close other apps that use the EX-4 at the same time.</li>
+    <li><b>No MIDI access</b>: allow MIDI in the site settings of your browser (the icon left of the address).</li>
+    <li><b>Reading stops</b>: reload the page and connect again; reading never changes anything on the pedal.</li>
+    <li><b>Something went wrong after sending</b>: open your backup (.syx), select the memory and send it back.</li>
+  </ul>
+
+  <p class="small muted" style="margin-top:40px">MIT license. BOSS and Roland are trademarks of Roland Corporation,
+  used only to say which device this editor works with.</p>
+</main>
+</body>
+</html>

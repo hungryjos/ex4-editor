@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EX-4 editor</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">EX-4 <span>editor</span></div>
+  <div class="actions">
+    <button id="midi" class="btn">Connect MIDI</button>
+    <button id="store" class="btn warn" hidden>Store in memory…</button>
+    <a class="btn" href="help.html">Help</a>
+    <details class="meer"><summary class="btn">More ▾</summary>
+      <div class="menu">
+        <label class="btn">Open .syx…<input type="file" id="file" accept=".syx" hidden></label>
+        <button id="save" class="btn" disabled>Save as .syx</button>
+        <button id="read" class="btn" disabled>Read range from the pedal…</button>
+        <button id="receive" class="btn" disabled>Receive BULK DUMP</button>
+        <button id="live" class="btn" disabled>Live (temporary sound)…</button>
+        <label class="small">EX-4 MIDI channel (RX CH) <input id="ex4ch" type="number" min="1" max="16" class="memnum"></label>
+      </div>
+    </details>
+  </div>
+  <div id="status" class="status">No dump loaded.</div>
+</header>
+
+<main>
+  <nav id="memlist" aria-label="Memories"></nav>
+  <section id="editor">
+    <div class="empty">
+      <p>Click <b>Connect MIDI</b>: the editor reads the names of all memories and, when you pick one,
+      the current content of that memory from the pedal (read only).</p>
+      <p class="small">Without a pedal: <b>More → Open .syx…</b></p>
+      <p class="small">Bytes the editor does not know are left unchanged. Nothing is sent to the pedal
+      without a confirmation dialog that shows what will be sent.</p>
+      <p class="small">Unofficial project, not affiliated with or endorsed by Roland Corporation or BOSS.
+      Use at your own risk; make a backup first (More → Read range from the pedal, then Save as .syx).</p>
+    </div>
+  </section>
+  <aside id="changes" aria-label="Changes"></aside>
+</main>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h2>Send to EX-4?</h2>
+    <div id="confirm-body"></div>
+    <div class="row">
+      <button value="cancel" class="btn">Cancel</button>
+      <button value="ok" class="btn warn" id="confirm-ok">Send</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="readdlg">
+  <form method="dialog">
+    <h2>Read memories from the pedal?</h2>
+    <div class="row left">
+      <label>From U<input type="number" id="read-from" min="1" max="128" value="1"></label>
+      <label>to U<input type="number" id="read-to" min="1" max="128" value="128"></label>
+    </div>
+    <div id="read-body"></div>
+    <div class="row">
+      <button value="cancel" class="btn">Cancel</button>
+      <button value="ok" class="btn">Read</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="livedlg">
+  <form method="dialog">
+    <h2>Turn on live editing?</h2>
+    <div id="live-body"></div>
+    <div class="row">
+      <button value="cancel" class="btn">Cancel</button>
+      <button value="ok" class="btn warn">Live on</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="storedlg">
+  <form method="dialog">
+    <h2>Store the temporary sound?</h2>
+    <div class="row left"><label>In memory U<input type="number" id="store-to" min="1" max="128" value="1"></label></div>
+    <div id="store-body"></div>
+    <div class="row">
+      <button value="cancel" class="btn">Cancel</button>
+      <button value="ok" class="btn warn">Store</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
