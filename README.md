@@ -37,5 +37,13 @@ See **help.html** (the Help button in the editor) for a short how-to.
 `confirmed` (checked on the pedal), `assumed` or `unknown`. Values that are not confirmed are marked
 with a ? in the editor. Corrections and additions are welcome.
 
+## Support
+The editor is free. If it saves you time, you can support it with a small donation:
+**[ex4.graffictraffic.be](https://ex4.graffictraffic.be)** (secure payment via Mollie).
+
+Learning songs or building sounds from a recording? [LALAL.AI](https://www.lalal.ai/pricing/?fp_ref=steven-1fcf5a)
+splits a track into stems (bass, guitar, vocals, drums). This is an affiliate link: it costs you nothing extra
+and supports the editor.
+
 ## License
 MIT, see LICENSE.
