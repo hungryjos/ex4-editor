@@ -318,3 +318,178 @@ export function paramSpecs(mapping, typeCode) {
     .filter(([, spec]) => spec && typeof spec === 'object' && spec.ui)
     .map(([name, spec]) => ({ name, ...spec }));
 }
+
+// ---------- CHAIN (volgorde van de blokken) ----------
+// 00 10 00, 16 bytes: gelinkte lijst, byte i = ID van het blok na blok i; 0 = begin/einde. Bevestigd (watch 2026-12-07):
+// 1-4 = FX1-FX4 (FV PLACE FX3 zette 7 direct na 3), 5 = NS1, 6 = NS2, 7 = FV, 8 = S/R (bevestigd 2026-12-11).
+// 9-11 = DIV/MIX (vermoed).
+export const CHAIN_OFF = off3(0, 0x10, 0);
+export const CHAIN_LEN = 12;
+const PLACE_OF = { 5: off3(2, 0, 1), 6: off3(2, 0, 2), 7: off3(2, 0, 3) }; // NS1, NS2, FV → PLACE (1-4 = FX1-FX4)
+
+/** De blokken in volgorde (zonder 0). Gooit een fout als de lijst geen volledige kring over 0-11 is. */
+export function chainList(d, n) {
+  const b = memBase(n) + CHAIN_OFF;
+  const next = Array.from({ length: CHAIN_LEN }, (_, k) => d.get(b + k));
+  const out = [];
+  for (let x = next[0], g = 0; x !== 0; x = next[x], g++) {
+    if (!(x >= 1 && x < CHAIN_LEN) || g >= CHAIN_LEN) throw new Error('CHAIN unreadable');
+    out.push(x);
+  }
+  if (out.length !== CHAIN_LEN - 1 || new Set(out).size !== out.length) throw new Error('CHAIN incomplete');
+  return out;
+}
+
+/** FX-volgorde zoals het pedaal ze in CHAIN toont: lijst van FX-indexen 0-3. */
+export function fxOrder(d, n) {
+  return chainList(d, n).filter((x) => x <= 4).map((x) => x - 1);
+}
+
+/**
+ * Nieuwe FX-volgorde (lijst van FX-indexen 0-3). Een NS1/NS2/FV die vlak na een FX staat en daar volgens zijn PLACE
+ * hoort, verhuist mee; al de rest (S/R, DIV, MIX, NS/FV elders) blijft op zijn plaats.
+ */
+export function setFxOrder(d, n, order) {
+  if (order.length !== 4 || [...order].sort().join() !== '0,1,2,3') throw new Error(`invalid order ${order}`);
+  const list = chainList(d, n);
+  const units = new Map(), slots = [];
+  for (let k = 0; k < list.length; k++) {
+    const x = list[k];
+    if (x > 4) { slots.push(x); continue; }
+    const u = [x];
+    while (k + 1 < list.length && PLACE_OF[list[k + 1]] !== undefined && d.get(memBase(n) + PLACE_OF[list[k + 1]]) === x)
+      u.push(list[++k]);
+    units.set(x, u);
+    slots.push(null); // hier komt een FX
+  }
+  const queue = order.map((i) => units.get(i + 1));
+  const flat = slots.flatMap((s) => (s === null ? queue.shift() : [s]));
+  const seq = [0, ...flat];
+  const b = memBase(n) + CHAIN_OFF;
+  seq.forEach((x, k) => d.set(b + x, seq[(k + 1) % seq.length]));
+}
+
+export const SR_ID = 8;
+
+/** SYSTEM → HARDWARE SETTING → S/R MODE (0 = STEREO I/O, 1 = SEND/RETURN); geldt voor alle memories.
+ *  Bevestigd 2026-12-11: lezen met RQ1 en schrijven met één DT1 werken, het pedaal toont de nieuwe stand meteen. */
+export const SR_MODE_ADDR = (0x10 << 21) | 5;
+export const SR_MODES = ['STEREO I/O', 'SEND/RETURN'];
+export const srModeRequest = () => ({ n: null, addr: SR_MODE_ADDR, len: 1, msg: buildRQ1(SR_MODE_ADDR, 1) });
+export function srModeMessage(v) {
+  if (v !== 0 && v !== 1) throw new Error(`invalid S/R MODE ${v}`);
+  return buildDT1(SR_MODE_ADDR, [v]);
+}
+
+/** Plaats van SEND/RETURN: aantal effecten (FX1-FX4) vóór het S/R-blok in de CHAIN (0 = vóór FX1, 4 = na FX4). */
+export function srPlace(d, n) {
+  const list = chainList(d, n);
+  return list.slice(0, list.indexOf(SR_ID)).filter((x) => x <= 4).length;
+}
+
+/**
+ * Zet SEND/RETURN na het k-de effect in de CHAIN (0 = vóór FX1). NS1/NS2/FV die bij dat effect horen (PLACE),
+ * blijven er direct achter; S/R komt daarna.
+ */
+export function setSrPlace(d, n, k) {
+  if (!(k >= 0 && k <= 4)) throw new Error(`invalid S/R place ${k}`);
+  if (srPlace(d, n) === k) return; // al goed: niets verschuiven (bv. fabrieksplaats tussen DIV en MIX)
+  const list = chainList(d, n).filter((x) => x !== SR_ID);
+  let at;
+  if (k === 0) at = list.findIndex((x) => x <= 4);
+  else {
+    let seen = 0;
+    at = list.findIndex((x) => x <= 4 && ++seen === k) + 1;
+    const fx = list[at - 1];
+    while (at < list.length && PLACE_OF[list[at]] !== undefined && d.get(memBase(n) + PLACE_OF[list[at]]) === fx) at++;
+  }
+  list.splice(at, 0, SR_ID);
+  const seq = [0, ...list];
+  const b = memBase(n) + CHAIN_OFF;
+  seq.forEach((x, i) => d.set(b + x, seq[(i + 1) % seq.length]));
+}
+
+/** FX op positie from (0-3) naar positie to; de andere schuiven op. */
+export function moveFx(d, n, from, to) {
+  const o = fxOrder(d, n);
+  const [x] = o.splice(from, 1);
+  o.splice(to, 0, x);
+  setFxOrder(d, n, o);
+}
+
+// ---------- favorieten: instellingen van één effecttype ----------
+/** Bytebereik [van, tot) van een type in het parameterblok (alle gemapte offsets van dat type). */
+export function typeRange(mapping, typeCode) {
+  const t = mapping.fx_params[typeName(mapping, typeCode)];
+  if (!t) return null;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of Object.values(t)) {
+    if (!s || typeof s !== 'object' || !Number.isInteger(s.offset)) continue;
+    lo = Math.min(lo, s.offset);
+    hi = Math.max(hi, s.offset + (s.ui?.nibbles || 1));
+  }
+  return lo < hi ? [lo, hi] : null;
+}
+
+/** Favoriet uit FX i van memory n: {type, typeName, bytes} (alleen de bytes van dat type). */
+export function captureFx(d, n, i, mapping) {
+  const { type } = getFx(d, n, i);
+  const r = typeRange(mapping, type);
+  if (!r) throw new Error(`${typeName(mapping, type)}: parameters not mapped`);
+  const base = memBase(n) + FX_PARAMS[i];
+  return { type, typeName: typeName(mapping, type), from: r[0],
+    bytes: Array.from({ length: r[1] - r[0] }, (_, k) => d.get(base + r[0] + k)) };
+}
+
+/** Favoriet op FX i van memory n zetten: type + die bytes. ON/OFF blijft zoals het was. */
+export function applyFx(d, n, i, fav) {
+  if (!Array.isArray(fav.bytes) || !Number.isInteger(fav.from) || fav.from < 0 || fav.from + fav.bytes.length > PARAM_LEN)
+    throw new Error('invalid favorite');
+  setFxType(d, n, i, fav.type);
+  const base = memBase(n) + FX_PARAMS[i];
+  fav.bytes.forEach((v, k) => d.set(base + fav.from + k, v));
+}
+
+// ---------- FX-nummers gelijk aan de CHAIN ----------
+const PRESET_FX = [5, 10, 18, 22]; // FX1 OFF/ON, FX1 TRIGGER, FX1 WAH, FX1 PEDALBEND (telkens FX1-FX4 na elkaar)
+const nibGet = (d, a, k) => { let v = 0; for (let j = 0; j < k; j++) v = (v << 4) | (d.get(a + j) & 15); return v; };
+const nibSet = (d, a, k, v) => { for (let j = k - 1; j >= 0; j--) { d.set(a + j, v & 15); v >>= 4; } };
+
+/**
+ * Hernummert FX1-FX4 zodat FX1 het eerste effect in de CHAIN is, FX2 het tweede, …: ON/OFF, type en parameters
+ * verhuizen naar het nieuwe slot; CHAIN, NS/FV PLACE en ASSIGN-verwijzingen naar een effect gaan mee.
+ * Geeft de oude → nieuwe index terug (of null als er niets te doen was).
+ */
+export function renumberFx(d, n) {
+  const order = fxOrder(d, n); // order[k] = oude index op chainpositie k
+  if (order.every((x, k) => x === k)) return null;
+  const newOf = []; order.forEach((old, k) => { newOf[old] = k; });
+  const base = memBase(n);
+  // 1. inhoud van de slots
+  const take = (i) => ({ h: [0, 1].map((k) => d.get(base + FX_HEADER[i] + k)),
+    p: Array.from({ length: PARAM_LEN }, (_, k) => d.get(base + FX_PARAMS[i] + k)) });
+  const slots = [0, 1, 2, 3].map(take);
+  slots.forEach((s, old) => {
+    const i = newOf[old];
+    s.h.forEach((v, k) => d.set(base + FX_HEADER[i] + k, v));
+    s.p.forEach((v, k) => d.set(base + FX_PARAMS[i] + k, v));
+  });
+  // 2. CHAIN: ID's 1-4 hernoemen
+  const id = (x) => (x >= 1 && x <= 4 ? newOf[x - 1] + 1 : x);
+  const cb = base + CHAIN_OFF;
+  const next = Array.from({ length: CHAIN_LEN }, (_, k) => d.get(cb + k));
+  next.forEach((nx, a) => d.set(cb + id(a), id(nx)));
+  // 3. NS1/NS2/FV PLACE (1-4 = FX1-FX4)
+  for (const o of Object.values(PLACE_OF)) { const v = d.get(base + o); if (v >= 1 && v <= 4) d.set(base + o, id(v)); }
+  // 4. ASSIGN 1-8: PRESET en TARGET die naar een effect wijzen
+  ASSIGN_BASE.forEach((b, k) => {
+    const a = base + parseOff(b);
+    const preset = d.get(a + 2), target = nibGet(d, a + 6, 3);
+    for (const p0 of PRESET_FX) if (preset >= p0 && preset < p0 + 4) d.set(a + 2, p0 + newOf[preset - p0]);
+    if (target >= 4 && target < 4 + 4 * 337) {
+      const fx = Math.floor((target - 4) / 337);
+      nibSet(d, a + 6, 3, target + (newOf[fx] - fx) * 337);
+    }
+  });
+  return newOf;
+}

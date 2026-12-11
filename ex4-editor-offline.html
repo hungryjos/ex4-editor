@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EX-4 editor</title>
+<style>
+:root {
+  --bg: #141518; --panel: #1d1f24; --panel2: #24272d; --line: #33373f;
+  --text: #e8e6e1; --muted: #8d9099; --accent: #e8b23a; --on: #5fd08a; --warn: #e5654b; --ok: #5fd08a;
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
+code, .num, input.name, .hex { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px 18px;
+  border-bottom: 1px solid var(--line); background: var(--panel); }
+.brand { font-weight: 700; letter-spacing: .08em; font-size: 16px; }
+.brand span { color: var(--accent); font-weight: 500; letter-spacing: .02em; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.status { flex: 1 1 100%; font-size: 12px; color: var(--muted); }
+.status.ok { color: var(--ok); } .status.err { color: var(--warn); } .status.busy { color: var(--accent); }
+
+.btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 12px; font: inherit; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.warn { border-color: var(--warn); color: #ffb3a3; }
+.btn.small { padding: 3px 8px; font-size: 12px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+main { flex: 1; display: grid; grid-template-columns: 190px 1fr 240px; min-height: 0; }
+nav { overflow-y: auto; border-right: 1px solid var(--line); padding: 6px; }
+.mem { display: flex; gap: 8px; width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+  padding: 5px 8px; border-radius: 5px; font: inherit; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.mem:hover { background: var(--panel); }
+.mem.active { background: var(--panel2); box-shadow: inset 3px 0 var(--accent); }
+.mem.changed .num::after { content: " •"; color: var(--accent); }
+.num { color: var(--muted); font-size: 12px; }
+.num.big { font-size: 18px; }
+
+#editor { overflow-y: auto; padding: 18px 22px; }
+.empty { max-width: 560px; color: var(--muted); }
+.memhead { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+input.name { background: var(--panel); border: 1px solid var(--line); color: var(--text); font-size: 20px;
+  padding: 6px 10px; border-radius: 6px; width: 16ch; text-transform: none; }
+.fxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+.fx { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.fx.on { border-color: #3d5a47; }
+.fxhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.fxlabel { font-weight: 700; color: var(--accent); }
+.toggle { background: var(--panel2); border: 1px solid var(--line); color: var(--muted); border-radius: 999px;
+  padding: 3px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; min-width: 52px; }
+.toggle[aria-pressed="true"] { color: #0f1a13; background: var(--on); border-color: var(--on); }
+select, input[type=number] { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 5px; padding: 4px 6px; font: inherit; }
+select.type { flex: 1; font-weight: 600; }
+.params { display: grid; gap: 6px; }
+.param { display: grid; grid-template-columns: 105px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 13px; }
+.param label { color: var(--muted); }
+.param sup { color: var(--accent); margin-left: 2px; }
+.numctl { display: flex; align-items: center; gap: 8px; }
+.numctl input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.numctl select.notes { width: 84px; flex: none; }
+.fx { min-width: 0; }
+.numctl input[type=number] { width: 72px; text-align: right; }
+.unit { color: var(--muted); font-size: 12px; width: 18px; }
+.small { font-size: 12px; } .muted { color: var(--muted); }
+
+aside { border-left: 1px solid var(--line); padding: 14px; overflow-y: auto; }
+aside h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+aside ul { list-style: none; padding: 0; margin: 0 0 12px; font-size: 12px; }
+aside li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+aside code { color: var(--accent); }
+
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+  max-width: 560px; width: 90vw; }
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
+dialog h2 { margin-top: 0; font-size: 17px; }
+dialog ul { max-height: 200px; overflow-y: auto; padding-left: 18px; }
+dialog .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.hex { display: block; word-break: break-all; font-size: 11px; color: var(--muted); margin-top: 6px; }
+h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 26px 0 4px; }
+h2.section + p { margin: 0 0 12px; max-width: 760px; }
+.fx.group .fxhead { margin-bottom: 8px; }
+.ro { color: var(--text); font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; }
+dialog .row.left { justify-content: flex-start; gap: 16px; margin: 4px 0 10px; }
+dialog label input { width: 64px; margin-left: 6px; }
+dialog .err { color: var(--warn); }
+/* FX1-FX4 naast elkaar, zoals de keten; smaller scherm → 2 × 2 */
+.fxgrid.chain { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fxgrid.chain .fx { padding: 10px; }
+.fxgrid.chain .param { grid-template-columns: 82px minmax(0, 1fr); gap: 6px; font-size: 12px; }
+.fxgrid.chain .numctl { gap: 5px; }
+.fxgrid.chain .numctl input[type=number] { width: 58px; }
+.fxgrid.chain .numctl select.notes { width: 70px; }
+.fxgrid.chain .fxhead { gap: 6px; }
+.fxgrid.chain .toggle { min-width: 42px; padding: 3px 8px; }
+.fxgrid.chain.withsr { grid-template-columns: var(--cols); }
+.fx.sr { border-color: var(--accent); }
+.fx.sr .fxlabel { color: var(--accent); }
+.fxgrid.chain .fx.sr .param { grid-template-columns: 64px minmax(0, 1fr); }
+.fx.sr select { min-width: 0; max-width: 100%; }
+.fxgrid.chain .fx.over.before { box-shadow: -6px 0 0 -2px var(--accent); outline: none; }
+.fxgrid.chain .fx.over.after { box-shadow: 6px 0 0 -2px var(--accent); outline: none; }
+@media (max-width: 1350px) { .fxgrid.chain, .fxgrid.chain.withsr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.btn.liveon { background: var(--warn); color: #1a0d0a; border-color: var(--warn); font-weight: 700; }
+.swpage { margin-top: 16px; }
+.swpage h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
+.swgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.sw { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 5px; }
+.sw.empty { opacity: .55; }
+.swhead { display: flex; justify-content: space-between; gap: 6px; }
+.swhead b { color: var(--accent); }
+input.memnum { width: 60px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 3px 5px; font: inherit; }
+table.plan { border-collapse: collapse; }
+table.plan td, table.plan th { border-bottom: 1px solid var(--line); padding: 4px 12px 4px 0; text-align: left; }
+
+
+  display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+/* menu „Meer” */
+details.meer { position: relative; }
+details.meer > summary { list-style: none; }
+details.meer > summary::-webkit-details-marker { display: none; }
+details.meer .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column;
+  gap: 6px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-width: 260px; }
+.memhead .grow { flex: 1; }
+.mem.notloaded { opacity: .6; }
+.btn.primary { border-color: var(--accent); color: var(--accent); }
+select.fav { width: 44px; }
+details.favs { margin: 10px 0; }
+.fxgrid.chain .fxhead { cursor: grab; }
+.fxgrid.chain .fx.over { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.fxgrid.chain .fx.dragging { opacity: .5; }
+body.dragfx, body.dragfx * { cursor: grabbing !important; user-select: none; }
+
+/* sleepicoon: rond knopje op de rechterbovenhoek van een effectblok (neemt geen plaats in de kop) */
+.fxgrid.chain .fx { position: relative; }
+.movehandle { position: absolute; top: -10px; right: -10px; z-index: 2; width: 24px; height: 24px; display: grid;
+  place-items: center; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); color: var(--muted);
+  cursor: grab; }
+.movehandle:hover { color: var(--accent); border-color: var(--accent); }
+.fx.dragging .movehandle { cursor: grabbing; }
+
+/* kop van een effectblok: typelijst krimpt, sterretje (favorieten) blijft zichtbaar */
+.fxgrid.chain .fxhead > select.type { flex: 1 1 0; min-width: 0; text-overflow: ellipsis; }
+.fxgrid.chain .fxhead > select.fav { flex: 0 0 44px; width: 44px; }
+.fxgrid.chain .fxhead > .fxlabel, .fxgrid.chain .fxhead > .toggle { flex: 0 0 auto; }
+/* met het S/R-blok erbij: vijf smallere blokken */
+.fxgrid.chain.withsr .fxhead { gap: 4px; }
+.fxgrid.chain.withsr .fxhead > select.type { font-size: 12px; padding-left: 4px; padding-right: 2px; }
+.fxgrid.chain.withsr .toggle { min-width: 36px; padding: 3px 6px; }
+.fxgrid.chain.withsr .param { grid-template-columns: 70px minmax(0, 1fr); }
+
+/* S/R MODE-schakelaar */
+.srmode { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+.srbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+.warntext { color: #ffb3a3; }
+.srbtns .btn.primary:disabled { opacity: 1; background: var(--accent); color: #1a1408; font-weight: 700; }
+
+/* Support-menu rechts in de kopbalk */
+details.support { margin-left: auto; }
+.btn.supportbtn { background: var(--accent); border-color: var(--accent); color: #1a1408; font-weight: 700; }
+.btn.supportbtn:hover { filter: brightness(1.1); }
+details.support .menu a { text-decoration: none; display: flex; flex-direction: column; gap: 2px; }
+details.support .menu .muted { font-size: 11px; color: var(--muted); }
+
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">EX-4 <span>editor</span> <small id="versie" class="muted"></small></div>
+  <div class="actions">
+    <button id="midi" class="btn">Connect MIDI</button>
+    <button id="store" class="btn warn" hidden>Store in memory…</button>
+    <a class="btn" href="https://hungryjos.github.io/ex4-editor/help.html" target="_blank" rel="noopener">Help</a>
+    <a class="btn" href="https://hungryjos.github.io/ex4-editor/whatsnew.html" target="_blank" rel="noopener">What's new</a>
+    <a class="btn" href="https://hungryjos.github.io/ex4-editor/" target="_blank" rel="noopener" title="Offline copy. The latest version is online.">Online version</a>
+    <details class="meer"><summary class="btn">More ▾</summary>
+      <div class="menu">
+        <label class="btn">Open .syx…<input type="file" id="file" accept=".syx" hidden></label>
+        <button id="save" class="btn" disabled>Save as .syx</button>
+        <button id="read" class="btn" disabled>Read range from the pedal…</button>
+        <button id="receive" class="btn" disabled>Receive BULK DUMP</button>
+        <button id="live" class="btn" disabled>Live (temporary sound)…</button>
+        <label class="small">EX-4 MIDI channel (RX CH) <input id="ex4ch" type="number" min="1" max="16" class="memnum"></label>
+      </div>
+    </details>
+  </div>
+  <details class="meer support"><summary class="btn supportbtn">♥ Support ▾</summary>
+    <div class="menu">
+      <a class="btn" href="https://ex4.graffictraffic.be" target="_blank" rel="noopener">Donate ↗ <span class="muted">secure payment via Mollie</span></a>
+      <a class="btn" href="https://www.lalal.ai/pricing/?fp_ref=steven-1fcf5a" target="_blank" rel="sponsored noopener">Split stems with LALAL.AI ↗ <span class="muted">affiliate link</span></a>
+    </div>
+  </details>
+  <div id="status" class="status">No dump loaded.</div>
+</header>
+
+<main>
+  <nav id="memlist" aria-label="Memories"></nav>
+  <section id="editor">
+    <div class="empty">
+      <p>Click <b>Connect MIDI</b>: the editor reads the names of all memories and, when you pick one,
+      the current content of that memory from the pedal (read only).</p>
+      <p class="small">Without a pedal: <b>More → Open .syx…</b></p>
+      <p class="small">Bytes the editor does not know are left unchanged. Nothing is sent to the pedal
+      without a confirmation dialog that shows what will be sent.</p>
+      <p class="small">Unofficial project, not affiliated with or endorsed by Roland Corporation or BOSS.
+      Use at your own risk; make a backup first (More → Read range from the pedal, then Save as .syx).</p>
+    </div>
+  </section>
+  <aside id="changes" aria-label="Changes"></aside>
+</main>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h2>Send to EX-4?</h2>
+    <div id="confirm-body"></div>
+    <div class="row">
+      <button value="cancel" class="btn">Cancel</button>
+      <button value="ok" class="btn warn" id="confirm-ok">Send</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="readdlg">
+  <form method="dialog">
+    <h2>Read memories from the pedal?</h2>
+    <div class="row left">
+      <label>From U<input type="number" id="read-from" min="1" max="128" value="1"></label>
+      <label>to U<input type="number" id="read-to" min="1" max="128" value="128"></label>
+    </div>
+    <div id="read-body"></div>
+    <div class="row">
+      <button value="cancel" class="btn">Cancel</button>
+      <button value="ok" class="btn">Read</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="livedlg">
+  <form method="dialog">
+    <h2>Turn on live editing?</h2>
+    <div id="live-body"></div>
+    <div class="row">
+      <button value="cancel" class="btn">Cancel</button>
+      <button value="ok" class="btn warn">Live on</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="storedlg">
+  <form method="dialog">
+    <h2>Store the temporary sound?</h2>
+    <div class="row left"><label>In memory U<input type="number" id="store-to" min="1" max="128" value="1"></label></div>
+    <div id="store-body"></div>
+    <div class="row">
+      <button value="cancel" class="btn">Cancel</button>
+      <button value="ok" class="btn warn">Store</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+const MAPPING = {"_doc":"EX-4 SysEx mapping. Addresses: 4 x 7-bit, hex. 'offset' is relative to the base above it. status: confirmed | assumed | unknown.","message":{"header":"F0 41 10 01 06 14","commands":{"DT1":"12"},"checksum":"roland: (som(adres+data) + cs) mod 128 == 0","status":"confirmed"},"memory":{"base_U001":"30 04 00 00","stride":"+4 on address byte 2 (7-bit carry); U128 = 34 00 00 00","size_bytes":1731,"status":"confirmed","fields":{"name":{"offset":"00 00 00","length":16,"encoding":"ascii, rechts aangevuld met spaties","status":"confirmed"},"MASTER MEM LEVEL":{"offset":"02 00 04","encoding":"nib2","status":"confirmed","ui":{"kind":"num","min":1,"max":200,"add":0,"nibbles":2}},"MASTER BPM":{"offset":"02 00 06","encoding":"nib2","status":"confirmed","ui":{"kind":"num","min":40,"max":250,"add":0,"nibbles":2}},"MASTER KEY":{"offset":"02 00 08","encoding":"u8, chromatisch","values":["C (Am)","C# (A#m)","D (Bm)","Eb (Cm)","E (C#m)","F (Dm)","F# (D#m)","G (Em)","Ab (Fm)","A (F#m)","Bb (Gm)","B (G#m)"],"status":"assumed","ui":{"kind":"list","values":"self"}},"MASTER CARRYOVER":{"offset":"02 00 09","encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"MASTER TEMPO HOLD":{"offset":"02 00 0a","encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"MASTER SEAM LEVEL":{"offset":"02 00 0b","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MASTER ALL BYPASS":{"offset":"02 00 0c","encoding":"u8, 0 = OFF, 1 = ON","status":"assumed"},"FV PLACE":{"offset":"02 00 03","encoding":"u8, index","values":["INPUT","FX1","FX2","FX3","FX4","SEND/RETURN","DIV(A)","DIV(B)","MIX","OUTPUT"],"status":"confirmed","ui":{"kind":"list","values":"self"}},"FV POSITION":{"offset":"01 20 00","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FV MIN":{"offset":"01 20 01","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FV MAX":{"offset":"01 20 02","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FV CURVE":{"offset":"01 20 03","encoding":"u8, index","values":["SLOW1","SLOW2","NORMAL","FAST"],"status":"confirmed","ui":{"kind":"list","values":"self"}},"NS1 SW":{"offset":"01 30 00","encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"NS1 THRESHOLD":{"offset":"01 30 01","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"NS1 RELEASE":{"offset":"01 30 02","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"NS1 DETECT":{"offset":"01 30 03","encoding":"u8, index","values":["INPUT","NS INPUT"],"status":"confirmed","ui":{"kind":"list","values":"self"}},"CHAIN":{"offset":"00 10 00","encoding":"16 bytes: linked list; byte i = ID of the block that follows block i. 12-15 point to themselves (unused).","status":"assumed","ids_vermoed":{"0":"INPUT/OUTPUT (start and end of the chain)","1":"FX1","2":"FX2","3":"FX3","4":"FX4","5":"NS1","6":"NS2","7":"FV","8":"S/R"}},"S/R SW":{"offset":"01 70 00","encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"S/R MODE":{"offset":"01 70 01","encoding":"u8, index","values":["NORMAL","DIRECT MIX"],"status":"confirmed","ui":{"kind":"list","values":"self"}},"S/R SEND LEVEL":{"offset":"01 70 02","encoding":"nib2","status":"confirmed","ui":{"kind":"num","min":0,"max":200,"add":0,"nibbles":2}},"S/R RETURN LEVEL":{"offset":"01 70 04","encoding":"nib2","status":"confirmed","ui":{"kind":"num","min":0,"max":200,"add":0,"nibbles":2}},"S/R ADJUST":{"offset":"01 70 06","encoding":"u8, 0 = OFF, 1-101 = 0-100","values":["OFF","0","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","46","47","48","49","50","51","52","53","54","55","56","57","58","59","60","61","62","63","64","65","66","67","68","69","70","71","72","73","74","75","76","77","78","79","80","81","82","83","84","85","86","87","88","89","90","91","92","93","94","95","96","97","98","99","100"],"status":"confirmed","ui":{"kind":"list","values":"self"}},"S/R INVERT":{"offset":"01 70 07","encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"01 50 00":{"offset":"01 50 00","encoding":"u8","status":"unknown"},"NS1 PLACE":{"offset":"02 00 01","encoding":"u8, index (same list as FV PLACE)","values":["INPUT","FX1","FX2","FX3","FX4","SEND/RETURN","DIV(A)","DIV(B)","MIX","OUTPUT"],"status":"confirmed","ui":{"kind":"list","values":"self"}},"STRUCTURE":{"offset":"02 00 00","encoding":"u8, index","values":["SERIAL1","SERIAL2","PARALLEL1","PARALLEL2","PARALLEL3"],"status":"confirmed","ui":{"kind":"list","values":"self"}},"NS2 PLACE":{"offset":"02 00 02","encoding":"u8, index","values":["INPUT","FX1","FX2","FX3","FX4","SEND/RETURN","DIV(A)","DIV(B)","MIX","OUTPUT"],"status":"confirmed","ui":{"kind":"list","values":"self"}},"NS2 SW":{"offset":"01 40 00","encoding":"u8","status":"confirmed","ui":{"kind":"bool"}},"NS2 THRESHOLD":{"offset":"01 40 01","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"NS2 RELEASE":{"offset":"01 40 02","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"NS2 DETECT":{"offset":"01 40 03","encoding":"u8, index","values":["INPUT","NS INPUT"],"status":"confirmed","ui":{"kind":"list","values":"self"}},"MIXER MODE":{"offset":"01 60 00","encoding":"u8, index","values":["STEREO","PAN L/R"],"status":"assumed","ui":{"kind":"list","values":"self"}},"MIXER A LEVEL":{"offset":"01 60 01","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MIXER B LEVEL":{"offset":"01 60 02","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MIXER A/B BALANCE":{"offset":"01 60 03","encoding":"u8 0-100; shown as A:B = (100-value):value","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MIXER SPREAD":{"offset":"01 60 04","encoding":"nib2, 0-200; 100 = 0:0 (midden)","status":"assumed","ui":{"kind":"num","min":0,"max":200,"add":0,"nibbles":2}}},"fx_blocks":{"_doc":"FX1-FX4. 'header' = [ON/OFF, TYPE]; 'params' = parameter block of 355 bytes (split over 243 + 112 data bytes).","FX1":{"header":"00 20 00","params":"00 30 00"},"FX2":{"header":"00 40 00","params":"00 50 00"},"FX3":{"header":"00 60 00","params":"00 70 00"},"FX4":{"header":"01 00 00","params":"01 10 00"},"status":"confirmed","header_fields":{"on_off":{"index":0,"range":[0,1],"values":{"0":"OFF","1":"ON"},"status":"confirmed"},"type":{"index":1,"encoding":"typecode, zie fx_types","status":"confirmed"}},"_params_note":"Changing the type only changes the TYPE byte; the parameter block keeps the settings of all types (confirmed)."},"memory_midi":{"_doc":"MEMORY MIDI 1-4 at 02 10 00, 13 bytes per set (set n at +13·(n-1), assumed for 2-4)","fields":{"CH":{"offset":0,"encoding":"u8, 0 = OFF, 1-16 = CH1-CH16","status":"confirmed","values":["OFF","CH1","CH2","CH3","CH4","CH5","CH6","CH7","CH8","CH9","CH10","CH11","CH12","CH13","CH14","CH15","CH16"],"ui":{"kind":"list","values":"self"}},"BANK MSB":{"offset":1,"encoding":"nib2, 0 = OFF, otherwise = display","status":"confirmed","ui":{"kind":"num","min":1,"max":127,"add":0,"nibbles":2,"off":0}},"BANK LSB":{"offset":3,"encoding":"nib2, 0 = OFF, otherwise = display","status":"confirmed","ui":{"kind":"num","min":1,"max":127,"add":0,"nibbles":2,"off":0}},"PC#":{"offset":5,"encoding":"nib2, 0 = OFF, otherwise = display (1-128)","status":"confirmed","ui":{"kind":"num","min":1,"max":128,"add":0,"nibbles":2,"off":0}},"CC1#":{"offset":7,"encoding":"nib2, 0 = OFF, anders = CC + 1","status":"confirmed","ui":{"kind":"num","min":0,"max":127,"add":1,"nibbles":2,"off":0}},"CC1 VALUE":{"offset":9,"encoding":"u8 0-127","status":"confirmed","ui":{"kind":"num","min":0,"max":127,"add":0}},"CC2#":{"offset":10,"encoding":"nib2, 0 = OFF, anders = CC + 1","status":"confirmed","ui":{"kind":"num","min":0,"max":127,"add":1,"nibbles":2,"off":0}},"CC2 VALUE":{"offset":12,"encoding":"u8 0-127","status":"confirmed","ui":{"kind":"num","min":0,"max":127,"add":0}}}},"assign":{"_doc":"ASSIGN 1-8: 22 bytes each at 02 20, 02 30, 02 40, 02 50, 02 60, 02 70, 03 00, 03 10","fields":{"SW":{"offset":0,"encoding":"u8 0/1","status":"assumed","ui":{"kind":"bool"}},"PREF?":{"offset":5,"encoding":"u8","status":"assumed"},"SOURCE":{"offset":3,"encoding":"u8, index: PDL1 0 … WAVE PEDAL 6, then CC#1-31, CC#64-95 (order of the parameter guide)","status":"assumed","values":["PDL1","PDL2","CTL1(3)","CTL2(4)","EXP","INT PEDAL","WAVE PEDAL","CC#1","CC#2","CC#3","CC#4","CC#5","CC#6","CC#7","CC#8","CC#9","CC#10","CC#11","CC#12","CC#13","CC#14","CC#15","CC#16","CC#17","CC#18","CC#19","CC#20","CC#21","CC#22","CC#23","CC#24","CC#25","CC#26","CC#27","CC#28","CC#29","CC#30","CC#31","CC#64","CC#65","CC#66","CC#67","CC#68","CC#69","CC#70","CC#71","CC#72","CC#73","CC#74","CC#75","CC#76","CC#77","CC#78","CC#79","CC#80","CC#81","CC#82","CC#83","CC#84","CC#85","CC#86","CC#87","CC#88","CC#89","CC#90","CC#91","CC#92","CC#93","CC#94","CC#95"],"ui":{"kind":"list","values":"self"}},"ASSIGN MODE":{"offset":4,"encoding":"u8: PRESET 0, MANUAL 1","status":"confirmed","values":["PRESET","MANUAL"],"ui":{"kind":"list","values":"self"}},"PRESET":{"offset":2,"encoding":"u8, index in the preset list of the parameter guide (ALL BYPASS 0 … FX4 PEDALBEND 25)","status":"confirmed","values":["ALL BYPASS","MEMORY É","MEMORY Ç","MEMORY/MANUAL","TAP TEMPO","FX1 OFF/ON","FX2 OFF/ON","FX3 OFF/ON","FX4 OFF/ON","SND/RTN OFF/ON","FX1 TRIGGER","FX2 TRIGGER","FX3 TRIGGER","FX4 TRIGGER","NS1 OFF/ON","NS2 OFF/ON","MIX AB BALANCE","FV PDL POSITION","FX1 WAH","FX2 WAH","FX3 WAH","FX4 WAH","FX1 PEDALBEND","FX2 PEDALBEND","FX3 PEDALBEND","FX4 PEDALBEND"],"ui":{"kind":"list","values":"self"}},"MODE":{"offset":1,"encoding":"u8: TOGGLE 0, MOMENT 1 (only with ASSIGN MODE = MANUAL)","status":"confirmed","values":["TOGGLE","MOMENT"],"ui":{"kind":"list","values":"self"}},"TARGET":{"offset":6,"length":3,"encoding":"nib3 = position in the TARGET list of the parameter guide (FUNCTION 0-3, FX1 ON/OFF 4, FX1 FX TYPE 5, …; 337 per FX)","status":"confirmed","ui":{"kind":"readonly","nibbles":3}},"MIN":{"offset":9,"length":4,"encoding":"nib4","status":"confirmed","ui":{"kind":"readonly","nibbles":4}},"MAX":{"offset":13,"length":4,"encoding":"nib4","status":"confirmed","ui":{"kind":"readonly","nibbles":4}},"17-21":{"offset":17,"length":5,"status":"unknown"}}}},"fx_types":{"_doc":"Type code -> name. Differs from the order in the parameter guide; each code confirmed separately.","0x00":{"name":"COMPRESSOR","status":"confirmed"},"0x01":{"name":"LIMITER","status":"confirmed"},"0x02":{"name":"ENHANCER","status":"confirmed"},"0x03":{"name":"TOUCH WAH","status":"confirmed"},"0x04":{"name":"BASS TOUCH WAH","status":"confirmed"},"0x05":{"name":"AUTO WAH","status":"confirmed"},"0x06":{"name":"WAH","status":"confirmed"},"0x07":{"name":"DEFRETTER","status":"confirmed"},"0x08":{"name":"BASS DEFRETTER","status":"confirmed"},"0x09":{"name":"ENV FILTER","status":"confirmed"},"0x0A":{"name":"GUITAR SYNTH","status":"confirmed"},"0x0B":{"name":"BASS SYNTH","status":"confirmed"},"0x0C":{"name":"SLOW GEAR","status":"confirmed"},"0x0D":{"name":"BASS SLOW GEAR","status":"confirmed"},"0x0E":{"name":"AC. GTR SIM","status":"confirmed"},"0x0F":{"name":"AC BASS","status":"confirmed"},"0x10":{"name":"AC RESO","status":"confirmed"},"0x11":{"name":"SITAR SIM","status":"confirmed"},"0x12":{"name":"FEEDBACKER","status":"confirmed"},"0x13":{"name":"OD/DS","status":"confirmed"},"0x14":{"name":"PARA EQ","status":"confirmed"},"0x15":{"name":"GEQ","status":"confirmed"},"0x16":{"name":"CHORUS","status":"confirmed"},"0x17":{"name":"FLANGER","status":"confirmed"},"0x18":{"name":"BASS FLANGER","status":"confirmed"},"0x19":{"name":"PHASER","status":"confirmed"},"0x1A":{"name":"BASS PHASER","status":"confirmed"},"0x1B":{"name":"SCRIPT PH","status":"confirmed"},"0x1C":{"name":"CLASSIC-VIBE","status":"confirmed"},"0x1D":{"name":"ROTARY","status":"confirmed"},"0x1E":{"name":"VIBRATO","status":"confirmed"},"0x1F":{"name":"TREMOLO","status":"confirmed"},"0x20":{"name":"SLICER","status":"confirmed"},"0x21":{"name":"PAN","status":"confirmed"},"0x22":{"name":"RING MOD","status":"confirmed"},"0x23":{"name":"HUMANIZER","status":"confirmed"},"0x24":{"name":"PITCH SHIFT","status":"confirmed"},"0x25":{"name":"HARMONIST","status":"confirmed"},"0x26":{"name":"OCTAVE","status":"confirmed"},"0x27":{"name":"BASS OCTAVE","status":"confirmed"},"0x28":{"name":"HEAVY OCT","status":"confirmed"},"0x29":{"name":"S-BEND","status":"confirmed"},"0x2A":{"name":"PEDAL BEND","status":"confirmed"},"0x2B":{"name":"TUNE DOWN","status":"confirmed"},"0x2C":{"name":"DELAY","status":"confirmed"},"0x2D":{"name":"REVERB","status":"confirmed"}},"fx_params":{"_doc":"Per FX type: byte offset (decimal) inside the 355-byte parameter block. Encoding 'u8' = 1 byte, value = display; 'nibN' = N bytes of 4 bits each (MSB first).","COMPRESSOR":{"TYPE":{"offset":0,"values":["BOSS COMP","D-COMP","ORANGE","X-COMP","STEREO","X-BASS"],"encoding":"u8, index in values (order of the parameter guide)","status":"assumed","ui":{"kind":"list","min_index":0,"values":"self"}},"SUSTAIN":{"offset":1,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"ATTACK":{"offset":3,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":4,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TONE":{"offset":5,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"RATIO":{"offset":6,"range":"1:1 - INF:1","encoding":"u8, index in value_tables.RATIO","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"RATIO"}},"DIRECT":{"offset":7,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"THRESHOLD":{"offset":2,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0},"only_for":["X-BASS"]}},"OD/DS":{"TYPE":{"offset":116,"values":["MID BOOST","CLEAN BST","TREBLE BST","NATURAL OD","WARM OD","BLUES OD","OVERDRIVE","CRUNCH","T-SCREAM","TURBO OD","CENTA OD","X-OD","DIST","A-DIST","FAT DS","LEAD DS","RAT","GUV DS","DIST+","X-DIST","METAL DS","METAL ZONE","HVY METAL","METAL CORE","OCT FUZZ","60S FUZZ","MUFF FUZZ","BASS OD","X-BASS OD","BASS DS","BASS DI","SA DI DRIVE","HI BAND DRV","BASS MT","BASS FUZZ"],"encoding":"u8, index in values (order of the parameter guide)","status":"assumed","ui":{"kind":"list","min_index":0,"values":"self"}},"DRIVE":{"offset":117,"range":[1,120],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":1,"max":120,"add":0}},"TONE":{"offset":118,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"LEVEL":{"offset":119,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"BOTTOM":{"offset":120,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"DIRECT":{"offset":121,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"SOLO SW":{"offset":122,"range":[0,1],"values":{"0":"OFF","1":"ON"},"encoding":"u8","status":"confirmed","ui":{"kind":"bool"}},"SOLO LEVEL":{"offset":123,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"DELAY":{"TYPE":{"offset":297,"values":["STANDARD","PAN","REVERSE","ANALOG","SPACE ECHO","BIN ECHO","GIGA DELAY","VINT.DIGITAL","SLOW ATTACK","SHIMMER","WARP","TWIST","GLITCH"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"TIME":{"offset":298,"length":4,"range":[1,2000],"unit":"ms","encoding":"nib4","status":"confirmed","ui":{"kind":"num","min":1,"max":2000,"add":0,"unit":"ms","nibbles":4,"notes":{"from":2001,"table":"BPM_NOTES","reverse":true}},"only_for":["STANDARD","PAN","REVERSE","SPACE ECHO","BIN ECHO","GIGA DELAY","VINT.DIGITAL","SLOW ATTACK","SHIMMER","WARP"]},"FEEDBACK":{"offset":302,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0},"only_for":["STANDARD","PAN","REVERSE","ANALOG","SPACE ECHO","BIN ECHO","GIGA DELAY","VINT.DIGITAL","SLOW ATTACK","SHIMMER"]},"LEVEL":{"offset":303,"range":[1,120],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":1,"max":120,"add":0},"only_for":["STANDARD","PAN","REVERSE","ANALOG","SPACE ECHO","BIN ECHO","GIGA DELAY","VINT.DIGITAL","SLOW ATTACK","SHIMMER","WARP"]},"DIRECT":{"offset":304,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0},"only_for":["STANDARD","PAN","REVERSE","ANALOG","SPACE ECHO","BIN ECHO","GIGA DELAY","VINT.DIGITAL","SLOW ATTACK","SHIMMER"]},"HIGH CUT":{"offset":305,"encoding":"u8, index in value_tables.FREQ_20_12k5_FLAT","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"FREQ_20_12k5_FLAT"},"only_for":["STANDARD","PAN","REVERSE","ANALOG","SPACE ECHO","BIN ECHO","VINT.DIGITAL","SLOW ATTACK","SHIMMER"]},"MOD RATE":{"offset":306,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0},"only_for":["STANDARD","ANALOG"]},"MOD DEPTH":{"offset":307,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0},"only_for":["STANDARD","ANALOG"]},"HEAD":{"offset":314,"values":["1","1+2","1+3","2+3","1+2+3"],"only_for":["SPACE ECHO"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"WOW&FLUT":{"offset":315,"range":[0,100],"only_for":["SPACE ECHO","BIN ECHO"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"PITCH":{"offset":316,"range":[-24,24],"only_for":["SHIMMER"],"encoding":"u8, value = display + 24","status":"confirmed","ui":{"kind":"num","min":-24,"max":24,"add":24}},"BALANCE":{"offset":317,"range":[0,100],"only_for":["SHIMMER"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"PITCH FB":{"offset":318,"range":[0,100],"only_for":["SHIMMER"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TARGET":{"offset":331,"values":["EFFECT","ALL"],"only_for":["SLOW ATTACK"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"SENS":{"offset":332,"range":[0,100],"only_for":["SLOW ATTACK"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RISE TIME":{"offset":333,"range":[0,100],"only_for":["SLOW ATTACK"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"CURVE":{"offset":334,"range":[-50,50],"only_for":["SLOW ATTACK"],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"FILTER":{"offset":335,"values":["OFF","ON"],"only_for":["VINT.DIGITAL"],"encoding":"u8, index","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"RANGE":{"offset":336,"values":["8 kHz","17 kHz"],"only_for":["VINT.DIGITAL"],"encoding":"u8, index (order of the parameter guide)","status":"assumed","ui":{"kind":"list","min_index":0,"values":"self"}},"DELAY PHASE":{"offset":337,"values":["NORMAL","INVERT"],"only_for":["VINT.DIGITAL"],"encoding":"u8, index","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"FB PHASE":{"offset":338,"values":["NORMAL","INVERT"],"only_for":["VINT.DIGITAL"],"encoding":"u8, index","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"TAP TIME":{"offset":308,"range":[0,100],"only_for":["PAN"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0,"unit":"%"}},"SELECTOR":{"offset":329,"values":["ECHO","REPEAT","SWELL"],"only_for":["BIN ECHO"],"encoding":"u8, index","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"BIN HEAD":{"offset":328,"values":["1","2","3","4","1+2","2+3","3+4","1+3","2+4","1+2+3","2+3+4","1+2+3+4"],"only_for":["BIN ECHO"],"encoding":"u8, index","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"TONE":{"offset":330,"range":[0,100],"only_for":["GIGA DELAY"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TWIST MODE":{"offset":319,"values":["RISE>FALL","RISE>FADE"],"only_for":["TWIST"],"encoding":"u8, index","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"TWIST RISE TIME":{"offset":321,"range":[0,100],"only_for":["TWIST"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FALL TIME":{"offset":322,"range":[0,100],"only_for":["TWIST"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TRIGGER":{"offset":320,"range":[0,1],"only_for":["WARP","TWIST","GLITCH"],"encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"GLITCH TIME":{"offset":325,"range":[0,100],"only_for":["GLITCH"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"GLITCH":{"offset":326,"range":[0,100],"only_for":["GLITCH"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"GLITCH BALANCE":{"offset":327,"range":[0,100],"only_for":["GLITCH"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"_only_for_doc":"only_for = DELAY types (TYPE) for which the parameter is shown on screen; from the parameter guide footnotes, corrected with what the pedal shows","REVERSE TRIGGER":{"offset":309,"range":[0,1],"only_for":["REVERSE"],"encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"ANALOG TIME":{"offset":310,"length":4,"range":[1,1200],"unit":"ms","only_for":["ANALOG"],"encoding":"nib4","status":"assumed","ui":{"kind":"num","min":1,"max":1200,"add":0,"unit":"ms","nibbles":4,"notes":{"from":1201,"table":"BPM_NOTES","reverse":true}}},"FADE TIME":{"offset":323,"range":[0,100],"only_for":["TWIST"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TWIST LEVEL":{"offset":324,"range":[0,100],"only_for":["TWIST"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"REVERB":{"TYPE":{"offset":339,"values":["HALL S","HALL M","PLATE","ROOM S","ROOM L","AMBIENCE","SPRING","SHIMMER"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"TIME":{"offset":340,"range":[1,100],"display":"value/10 s (0.1-10.0 s)","encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0.1,"max":10.0,"add":0,"scale":0.1,"unit":"s"}},"TONE":{"offset":341,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"DENSITY":{"offset":342,"range":[1,10],"encoding":"u8, value = display - 1","status":"confirmed","ui":{"kind":"num","min":1,"max":10,"add":-1}},"LEVEL":{"offset":343,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"PRE-DELAY":{"offset":344,"length":2,"range":[0,200],"unit":"ms","encoding":"nib2","status":"confirmed","ui":{"kind":"num","min":0,"max":200,"add":0,"unit":"ms","nibbles":2}},"LOW CUT":{"offset":346,"encoding":"u8, index in value_tables.FLAT_FREQ_20_12k5","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"FLAT_FREQ_20_12k5"}},"HIGH CUT":{"offset":347,"encoding":"u8, index in value_tables.FREQ_20_12k5_FLAT","status":"confirmed","ui":{"kind":"list","min_index":15,"table":"FREQ_20_12k5_FLAT"}},"LOW DAMP":{"offset":348,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"HIGH DAMP":{"offset":349,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"DIRECT":{"offset":350,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"PITCH 1":{"offset":351,"range":[-24,24],"only_for":["SHIMMER"],"encoding":"u8, value = display + 24","status":"confirmed","ui":{"kind":"num","min":-24,"max":24,"add":24}},"PITCH 2":{"offset":353,"range":[-24,24],"only_for":["SHIMMER"],"encoding":"u8, value = display + 24","status":"confirmed","ui":{"kind":"num","min":-24,"max":24,"add":24}},"PITCH LVL 1":{"offset":352,"range":[0,100],"only_for":["SHIMMER"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"PITCH LVL 2":{"offset":354,"range":[0,100],"only_for":["SHIMMER"],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"_ui_doc":"ui.kind num: stored = round(display/scale) + add (scale defaults to 1), over 'nibbles' bytes of 4 bits if given. list: index in values/table from min_index; 'known' = only these indexes are known. bool: 0/1.","CHORUS":{"TYPE":{"offset":146,"values":["MONO","DIR/EFX","STEREO"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"RATE":{"offset":147,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":148,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":149,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"PRE-DELAY":{"offset":150,"range":[0,80],"display":"value x 0.5 ms (0.0-40.0 ms)","encoding":"u8, value = ms x 2","status":"confirmed","ui":{"kind":"num","min":0,"max":40,"add":0,"scale":0.5,"unit":"ms"}},"WAVEFORM":{"offset":151,"values":["TRI","SINE"],"encoding":"u8, index in values","status":"assumed","ui":{"kind":"list","min_index":0,"values":"self"}},"LOW CUT":{"offset":152,"encoding":"u8, index in value_tables.FLAT_FREQ_20_12k5","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"FLAT_FREQ_20_12k5"}},"HIGH CUT":{"offset":153,"encoding":"u8, index in value_tables.FREQ_20_12k5_FLAT","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"FREQ_20_12k5_FLAT"}},"?154":{"offset":154,"range":[0,1],"encoding":"u8","status":"unknown"},"DIRECT":{"offset":155,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"FLANGER":{"RATE":{"offset":156,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":157,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":162,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MANUAL":{"offset":159,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RESO":{"offset":158,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":163,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LOW CUT":{"offset":160,"encoding":"u8, index in value_tables.FLAT_FREQ_20_12k5","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"FLAT_FREQ_20_12k5"}},"STEP RATE":{"offset":161,"range":[0,119],"encoding":"u8: 0 = OFF, 1-101 = 0-100, 102-119 = BPM_NOTES","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":1,"off":0,"notes":{"from":102,"table":"BPM_NOTES"}}}},"BASS FLANGER":{"RATE":{"offset":164,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":165,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":170,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MANUAL":{"offset":167,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RESO":{"offset":166,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":171,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LOW CUT":{"offset":168,"encoding":"u8, index in value_tables.FLAT_FREQ_20_12k5","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"FLAT_FREQ_20_12k5"}},"STEP RATE":{"offset":169,"range":[0,119],"encoding":"u8: 0 = OFF, 1-101 = 0-100, 102-119 = BPM_NOTES","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":1,"off":0,"notes":{"from":102,"table":"BPM_NOTES"}}}},"PHASER":{"RATE":{"offset":173,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":174,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":178,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"STAGE":{"offset":172,"values":["4 STAGE","8 STAGE","12 STAGE"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"RESO":{"offset":175,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MANUAL":{"offset":176,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":179,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"STEP RATE":{"offset":177,"range":[0,119],"encoding":"u8: 0 = OFF, 1-101 = 0-100, 102-119 = BPM_NOTES","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":1,"off":0,"notes":{"from":102,"table":"BPM_NOTES"}}}},"BASS PHASER":{"RATE":{"offset":181,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":182,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":186,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"STAGE":{"offset":180,"values":["4 STAGE","8 STAGE","12 STAGE"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"RESO":{"offset":183,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MANUAL":{"offset":184,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":187,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"STEP RATE":{"offset":185,"range":[0,119],"encoding":"u8: 0 = OFF, 1-101 = 0-100, 102-119 = BPM_NOTES","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":1,"off":0,"notes":{"from":102,"table":"BPM_NOTES"}}}},"SCRIPT PH":{"RATE":{"offset":188,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":189,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":190,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":191,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"CLASSIC-VIBE":{"RATE":{"offset":193,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":194,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":195,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MODE":{"offset":192,"values":["CHORUS","VIBRATO"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}}},"ROTARY":{"SPEED SELECT":{"offset":196,"values":["SLOW","FAST"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"SLOW RATE":{"offset":197,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"FAST RATE":{"offset":198,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"LEVEL":{"offset":199,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RISE TIME":{"offset":200,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FALL TIME":{"offset":201,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MIC DISTANCE":{"offset":202,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"BALANCE":{"offset":203,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DRIVE":{"offset":204,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":205,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"VIBRATO":{"RATE":{"offset":206,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":207,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":210,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RISE TIME":{"offset":208,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TRIGGER":{"offset":209,"range":[0,1],"encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}}},"TREMOLO":{"RATE":{"offset":211,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":212,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":214,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"WAVEFORM":{"offset":213,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TRIGGER":{"offset":215,"range":[0,1],"encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"RISE TIME":{"offset":216,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":217,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"SLICER":{"PATTERN":{"offset":218,"values":["P01","P02","P03","P04","P05","P06","P07","P08","P09","P10","P11","P12","P13","P14","P15","P16","P17","P18","P19","P20"],"encoding":"u8, index (P01 = 0)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"RATE":{"offset":219,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"LEVEL":{"offset":221,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"ATTACK":{"offset":222,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DUTY":{"offset":223,"range":[1,99],"encoding":"u8, value = display - 1","status":"confirmed","ui":{"kind":"num","min":1,"max":99,"add":-1}},"TRIGGER":{"offset":220,"range":[0,1],"encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"DIRECT":{"offset":224,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"PAN":{"RATE":{"offset":225,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":226,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":228,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"WAVEFORM":{"offset":227,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":229,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"RING MOD":{"FREQ":{"offset":231,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MOD RATE":{"offset":232,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"MOD DEPTH":{"offset":233,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":234,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":235,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"INTELLIGENT":{"offset":230,"range":[0,1],"encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}}},"HUMANIZER":{"MODE":{"offset":236,"values":["PICKING","AUTO"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"VOWEL1":{"offset":237,"values":["a","e","i","o","u"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"VOWEL2":{"offset":238,"values":["a","e","i","o","u"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"SENS":{"offset":239,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RATE":{"offset":240,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":241,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":243,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"?242":{"offset":242,"status":"unknown"}},"PITCH SHIFT":{"VOICE":{"offset":244,"values":["1 VOICE","2 MONO","2 STEREO"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"1: PITCH":{"offset":245,"range":[-24,24],"encoding":"u8, value = display + 24","status":"confirmed","ui":{"kind":"num","min":-24,"max":24,"add":24}},"1: LEVEL":{"offset":253,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"1: MODE":{"offset":247,"values":["FAST","MEDIUM","SLOW","MONO"],"encoding":"u8, index in values (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"1: FINE":{"offset":246,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"1: PRE-DELAY":{"offset":248,"length":4,"range":[0,300],"unit":"ms","encoding":"nib4","status":"assumed","ui":{"kind":"num","min":0,"max":300,"add":0,"unit":"ms","nibbles":4,"notes":{"from":301,"table":"BPM_NOTES","reverse":true}}},"1: FEEDBACK":{"offset":252,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"2: PITCH":{"offset":254,"range":[-24,24],"encoding":"u8, value = display + 24","status":"confirmed","ui":{"kind":"num","min":-24,"max":24,"add":24}},"2: LEVEL":{"offset":261,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"2: MODE":{"offset":256,"values":["FAST","MEDIUM","SLOW","MONO"],"encoding":"u8, index in values (order of the parameter guide)","status":"assumed","ui":{"kind":"list","min_index":0,"values":"self"}},"2: FINE":{"offset":255,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"2: PRE-DELAY":{"offset":257,"length":4,"range":[0,300],"unit":"ms","encoding":"nib4","status":"assumed","ui":{"kind":"num","min":0,"max":300,"add":0,"unit":"ms","nibbles":4,"notes":{"from":301,"table":"BPM_NOTES","reverse":true}}},"DIRECT":{"offset":262,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"HARMONIST":{"VOICE":{"offset":263,"values":["1 VOICE","2 MONO","2 STEREO"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"1: HARMONY":{"offset":264,"encoding":"u8, index in value_tables.HARMONY","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"HARMONY"}},"1: LEVEL":{"offset":265,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"1: PRE-DELAY":{"offset":266,"length":4,"range":[0,300],"unit":"ms","encoding":"nib4","status":"assumed","ui":{"kind":"num","min":0,"max":300,"add":0,"unit":"ms","nibbles":4,"notes":{"from":301,"table":"BPM_NOTES","reverse":true}}},"1: FEEDBACK":{"offset":270,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"2: HARMONY":{"offset":271,"encoding":"u8, index in value_tables.HARMONY","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"HARMONY"}},"2: LEVEL":{"offset":272,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"2: PRE-DELAY":{"offset":273,"length":4,"range":[0,300],"unit":"ms","encoding":"nib4","status":"assumed","ui":{"kind":"num","min":0,"max":300,"add":0,"unit":"ms","nibbles":4,"notes":{"from":301,"table":"BPM_NOTES","reverse":true}}},"DIRECT":{"offset":277,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"OCTAVE":{"-2 OCT":{"offset":279,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"-1 OCT":{"offset":278,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":280,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"BASS OCTAVE":{"-2 OCT":{"offset":282,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"-1 OCT":{"offset":281,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":283,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"HEAVY OCT":{"-2 OCT":{"offset":285,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"-1 OCT":{"offset":284,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":286,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"S-BEND":{"PITCH":{"offset":288,"values":["-3oct","-2oct","-1oct","+1oct","+2oct","+3oct","+4oct"],"encoding":"u8, index (order of the parameter guide)","status":"assumed","ui":{"kind":"list","min_index":0,"values":"self"}},"RISE TIME":{"offset":289,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TRIGGER":{"offset":287,"range":[0,1],"encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"FALL TIME":{"offset":290,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"PEDAL BEND":{"PITCH MIN":{"offset":291,"range":[-24,24],"encoding":"u8, value = display + 24","status":"confirmed","ui":{"kind":"num","min":-24,"max":24,"add":24}},"PITCH MAX":{"offset":292,"range":[-24,24],"encoding":"u8, value = display + 24","status":"confirmed","ui":{"kind":"num","min":-24,"max":24,"add":24}},"PDL POS":{"offset":293,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":294,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":295,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"TUNE DOWN":{"PITCH":{"offset":296,"range":[-12,0],"encoding":"u8, value = display + 12","status":"confirmed","ui":{"kind":"num","min":-12,"max":0,"add":12}}},"LIMITER":{"TYPE":{"offset":8,"values":["BOSS","RACK 160D","VTG RACK U"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"ATTACK":{"offset":12,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"THRESHOLD":{"offset":9,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":11,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RATIO":{"offset":10,"encoding":"u8, index in value_tables.RATIO","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"RATIO"}},"RELEASE":{"offset":13,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"ENHANCER":{"SENS":{"offset":14,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LOW":{"offset":15,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LOW FREQ":{"offset":17,"encoding":"u8, index in value_tables.ENH_LOW_FREQ","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"ENH_LOW_FREQ"}},"HIGH":{"offset":16,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"HIGH FREQ":{"offset":18,"encoding":"u8, index in value_tables.ENH_HIGH_FREQ","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"ENH_HIGH_FREQ"}},"LEVEL":{"offset":19,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"TOUCH WAH":{"SENS":{"offset":22,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FREQ":{"offset":23,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":26,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FILTER":{"offset":20,"values":["LPF","BPF","HPF"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"RESO":{"offset":24,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DECAY":{"offset":25,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"POLARITY":{"offset":21,"values":["DOWN","UP"],"encoding":"u8, index (order of the parameter guide)","status":"assumed","ui":{"kind":"list","min_index":0,"values":"self"}},"DIRECT":{"offset":27,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"BASS TOUCH WAH":{"SENS":{"offset":30,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FREQ":{"offset":31,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":34,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FILTER":{"offset":28,"values":["LPF","BPF"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"RESO":{"offset":32,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DECAY":{"offset":33,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"POLARITY":{"offset":29,"values":["DOWN","UP"],"encoding":"u8, index (order of the parameter guide)","status":"assumed","ui":{"kind":"list","min_index":0,"values":"self"}},"DIRECT":{"offset":35,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"AUTO WAH":{"RATE":{"offset":38,"range":[0,100],"encoding":"u8","status":"assumed","ui":{"kind":"num","min":0,"max":100,"add":0,"notes":{"from":101,"table":"BPM_NOTES"}}},"DEPTH":{"offset":39,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":41,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FILTER":{"offset":36,"values":["LPF","BPF","HPF"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"FREQ":{"offset":37,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RESO":{"offset":40,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"WAVEFORM":{"offset":42,"values":["TRI","SINE"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"DIRECT":{"offset":43,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"WAH":{"WAH TYPE":{"offset":44,"values":["CRY WAH","VO WAH","FAT WAH","LIGHT WAH","7STRING WAH","RESO WAH","BASS WAH"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"LEVEL":{"offset":45,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"POSITION":{"offset":47,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":46,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MIN":{"offset":48,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"MAX":{"offset":49,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"DEFRETTER":{"SENS":{"offset":50,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TONE":{"offset":54,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"LEVEL":{"offset":55,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"ATTACK":{"offset":51,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DEPTH":{"offset":52,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RESO":{"offset":53,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":56,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"BASS DEFRETTER":{"SENS":{"offset":57,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TONE":{"offset":59,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"LEVEL":{"offset":60,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"ATTACK":{"offset":58,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":61,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"ENV FILTER":{"SENS":{"offset":62,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TONE":{"offset":63,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"PEAK":{"offset":64,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":65,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":66,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"GUITAR SYNTH":{"TYPE":{"offset":67,"values":["SAW","SQUARE"],"encoding":"u8, index","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"FREQ":{"offset":68,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RESO":{"offset":69,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FILTER SENS":{"offset":70,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FILTER DECAY":{"offset":71,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FILTER DEPTH":{"offset":72,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":73,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":74,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"BASS SYNTH":{"TYPE":{"offset":75,"values":["SAW","SQUARE"],"encoding":"u8, index","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"FREQ":{"offset":76,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RESO":{"offset":77,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FILTER SENS":{"offset":78,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FILTER DECAY":{"offset":79,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FILTER DEPTH":{"offset":80,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":81,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":82,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"SLOW GEAR":{"SENS":{"offset":83,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RISE TIME":{"offset":84,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":85,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"BASS SLOW GEAR":{"SENS":{"offset":86,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RISE TIME":{"offset":87,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":88,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"AC. GTR SIM":{"BODY":{"offset":90,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LOW":{"offset":91,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"HIGH":{"offset":89,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"LEVEL":{"offset":92,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"AC BASS":{"LOW":{"offset":93,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"HIGH":{"offset":94,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":95,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"AC RESO":{"RESO":{"offset":97,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TONE":{"offset":98,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"LEVEL":{"offset":99,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TYPE":{"offset":96,"values":["NATURAL","WIDE","BRIGHT"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}}},"SITAR SIM":{"SENS":{"offset":100,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DEPTH":{"offset":101,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TONE":{"offset":102,"range":[-50,50],"encoding":"u8, value = display + 50","status":"confirmed","ui":{"kind":"num","min":-50,"max":50,"add":50}},"RESO":{"offset":104,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"BUZZ":{"offset":105,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"LEVEL":{"offset":103,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"DIRECT":{"offset":106,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"FEEDBACKER":{"MODE":{"offset":107,"values":["NORMAL","OSC"],"encoding":"u8, index (order of the parameter guide)","status":"confirmed","ui":{"kind":"list","min_index":0,"values":"self"}},"DEPTH":{"offset":109,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"RISE TIME":{"offset":110,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"TRIGGER":{"offset":108,"range":[0,1],"encoding":"u8, 0 = OFF, 1 = ON","status":"confirmed","ui":{"kind":"bool"}},"OCT RISE TM":{"offset":111,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"FEEDBACK":{"offset":112,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"OCT F-BACK":{"offset":113,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"VIB RATE":{"offset":114,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}},"VIB DEPTH":{"offset":115,"range":[0,100],"encoding":"u8","status":"confirmed","ui":{"kind":"num","min":0,"max":100,"add":0}}},"PARA EQ":{"LEVEL":{"offset":126,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"LOW GAIN":{"offset":124,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"HIGH GAIN":{"offset":125,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"L MID FREQ":{"offset":127,"encoding":"u8, index in value_tables.FREQ_20_12k5","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"FREQ_20_12k5"}},"L MID Q":{"offset":128,"encoding":"u8, index in value_tables.EQ_Q","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"EQ_Q"}},"L MID GAIN":{"offset":129,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"H MID FREQ":{"offset":130,"encoding":"u8, index in value_tables.FREQ_20_12k5","status":"assumed","ui":{"kind":"list","min_index":0,"table":"FREQ_20_12k5"}},"H MID Q":{"offset":131,"encoding":"u8, index in value_tables.EQ_Q","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"EQ_Q"}},"H MID GAIN":{"offset":132,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"LOW CUT":{"offset":133,"encoding":"u8, index in value_tables.FLAT_FREQ_20_12k5","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"FLAT_FREQ_20_12k5"}},"HIGH CUT":{"offset":134,"encoding":"u8, index in value_tables.FREQ_20_12k5_FLAT","status":"confirmed","ui":{"kind":"list","min_index":0,"table":"FREQ_20_12k5_FLAT"}}},"GEQ":{"31.5 Hz":{"offset":135,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"63 Hz":{"offset":136,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"125 Hz":{"offset":137,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"250 Hz":{"offset":138,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"500 Hz":{"offset":139,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"1 kHz":{"offset":140,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"2 kHz":{"offset":141,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"4 kHz":{"offset":142,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"8 kHz":{"offset":143,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"16 kHz":{"offset":144,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}},"LEVEL":{"offset":145,"range":[-20,20],"unit":"dB","encoding":"u8, value = display + 20","status":"confirmed","ui":{"kind":"num","min":-20,"max":20,"add":20,"unit":"dB"}}}},"value_tables":{"FREQ_20_12k5_FLAT":{"values":["20.0Hz","25.0Hz","31.5Hz","40.0Hz","50.0Hz","63.0Hz","80.0Hz","100Hz","125Hz","160Hz","200Hz","250Hz","315Hz","400Hz","500Hz","630Hz","800Hz","1.00kHz","1.25kHz","1.60kHz","2.00kHz","2.50kHz","3.15kHz","4.00kHz","5.00kHz","6.30kHz","8.00kHz","10.0kHz","12.5kHz","FLAT"],"status":"assumed"},"FLAT_FREQ_20_12k5":{"values":["FLAT","20.0Hz","25.0Hz","31.5Hz","40.0Hz","50.0Hz","63.0Hz","80.0Hz","100Hz","125Hz","160Hz","200Hz","250Hz","315Hz","400Hz","500Hz","630Hz","800Hz","1.00kHz","1.25kHz","1.60kHz","2.00kHz","2.50kHz","3.15kHz","4.00kHz","5.00kHz","6.30kHz","8.00kHz","10.0kHz","12.5kHz"],"status":"assumed"},"BPM_NOTES":{"_doc":"BPM notes from long to short, as on screen (D = dotted, T = triplet). Follows the number range: CHORUS RATE 101 = 2/1 … 118 = 1/32.","values":["2/1","1/1D","1/1","1/2D","1/1T","1/2","1/4D","1/2T","1/4","1/8D","1/4T","1/8","1/16D","1/8T","1/16","1/32D","1/16T","1/32"],"status":"confirmed"},"HARMONY":{"_doc":"HARMONIST HARMONY: -2oct … +2oct in toonladderstappen (29 waarden)","values":["-2oct","-14th","-13th","-12th","-11th","-10th","-9th","-oct","-7th","-6th","-5th","-4th","-3rd","-2nd","UNISON","+2nd","+3rd","+4th","+5th","+6th","+7th","+oct","+9th","+10th","+11th","+12th","+13th","+14th","+2oct"],"status":"confirmed"},"RATIO":{"_doc":"COMP/LIMITER RATIO (18 waarden)","values":["1:1","1.2:1","1.4:1","1.6:1","1.8:1","2:1","2.3:1","2.6:1","3:1","3.5:1","4:1","5:1","6:1","8:1","10:1","12:1","20:1","INF:1"],"status":"confirmed"},"ENH_LOW_FREQ":{"values":["31.5Hz","40.0Hz","50.0Hz","63.0Hz","80.0Hz","100Hz","125Hz"],"status":"confirmed"},"ENH_HIGH_FREQ":{"values":["800Hz","1.00kHz","1.25kHz","1.60kHz","2.00kHz","2.50kHz","3.15kHz","4.00kHz","5.00kHz","6.30kHz","8.00kHz"],"status":"confirmed"},"EQ_Q":{"values":["0.5","1","2","4","8","16"],"status":"confirmed"},"FREQ_20_12k5":{"_doc":"zoals FREQ_20_12k5_FLAT zonder FLAT (PARA EQ MID FREQ)","values":["20.0Hz","25.0Hz","31.5Hz","40.0Hz","50.0Hz","63.0Hz","80.0Hz","100Hz","125Hz","160Hz","200Hz","250Hz","315Hz","400Hz","500Hz","630Hz","800Hz","1.00kHz","1.25kHz","1.60kHz","2.00kHz","2.50kHz","3.15kHz","4.00kHz","5.00kHz","6.30kHz","8.00kHz","10.0kHz","12.5kHz"],"status":"confirmed"}},"fx_type_display_order":{"_doc":"order in which the pedal lists the types (confirmed)","names":["COMPRESSOR","LIMITER","SLOW GEAR","BASS SLOW GEAR","PITCH SHIFT","HARMONIST","OCTAVE","BASS OCTAVE","HEAVY OCT","S-BEND","PEDAL BEND","TUNE DOWN","DEFRETTER","BASS DEFRETTER","AC. GTR SIM","AC RESO","AC BASS","SITAR SIM","GUITAR SYNTH","BASS SYNTH","OD/DS","PARA EQ","GEQ","ENHANCER","TOUCH WAH","BASS TOUCH WAH","AUTO WAH","WAH","ENV FILTER","FEEDBACKER","HUMANIZER","CHORUS","FLANGER","BASS FLANGER","PHASER","BASS PHASER","SCRIPT PH","CLASSIC-VIBE","ROTARY","VIBRATO","TREMOLO","PAN","RING MOD","SLICER","DELAY","REVERB"]},"system":{"_doc":"SYSTEM area, base 10 00 00 00. The pedal stores it immediately (no WRITE).","fields":{"MEM EXTENT MIN":{"offset":"00 00 00","encoding":"nib2, 0 = U001","status":"confirmed"},"MEM EXTENT MAX":{"offset":"00 00 02","encoding":"nib2, 119 = U120; default 255 (assumed: 128-255 = presets)","status":"confirmed"},"FOOTSW-instelling (aan/uit)":{"offset":"00 00 04","encoding":"u8 0/1","status":"confirmed"},"EXP HOLD":{"offset":"00 00 06","encoding":"u8 0/1","status":"confirmed"},"COLOR":{"offset":"00 00 08","encoding":"u8, GREEN = 3","status":"confirmed"},"INPUT SETTING SET1-10":{"offset":"00 10 00","status":"assumed"},"GLOBAL EQ SELECT":{"offset":"00 20 00","encoding":"u8: 0 = OFF?, 1-3 = SET1-SET3","status":"assumed"},"GLOBAL EQ SET1/2/3":{"offset":"00 30 00 / 00 40 00 / 00 50 00","encoding":"8 bytes: LOW GAIN (+20 dB), HIGH GAIN (+20), MID FREQ (FREQ_20_12k5), MID Q (EQ_Q), MID GAIN (+20), LOW CUT (FLAT_FREQ_20_12k5), HIGH CUT (FREQ_20_12k5_FLAT), LEVEL (+20)","status":"confirmed"},"MIDI CLOCK OUT":{"offset":"00 60 03","encoding":"u8 0/1","status":"confirmed"},"PDL1 CC":{"offset":"00 60 06","encoding":"u8, value = CC# (assumed)","status":"assumed"},"MIDI 00 60 00-02":{"offset":"00 60 00","status":"assumed"},"SYSTEM-ASSIGN 1-8":{"offset":"00 70 00 … 01 60 00","encoding":"23 bytes: byte 0 = PREF (0 MEMORY, 1 SYSTEM), bytes 1-22 = same layout as the memory ASSIGN","status":"confirmed"},"S/R MODE":{"offset":"00 00 05","encoding":"u8, index","values":["STEREO I/O","SEND/RETURN"],"status":"confirmed"}}}};
+const ex4 = (() => {
+// EX-4 SysEx-logica zonder DOM: bruikbaar in de browser en in Node (tests).
+// Bron van de mapping: mapping.json (veld status: bevestigd of vermoed).
+
+const HEADER = [0xf0, 0x41, 0x10, 0x01, 0x06, 0x14];
+const DT1 = 0x12;
+const MEM_BASE = (0x30 << 21) | (0x04 << 14); // U001
+const MEM_SIZE = 4 << 14;                       // afstand tussen memories
+const PARAM_LEN = 355;
+const off3 = (a, b, c) => (a << 14) | (b << 7) | c;
+const FX_HEADER = [off3(0, 0x20, 0), off3(0, 0x40, 0), off3(0, 0x60, 0), off3(1, 0x00, 0)];
+const FX_PARAMS = [off3(0, 0x30, 0), off3(0, 0x50, 0), off3(0, 0x70, 0), off3(1, 0x10, 0)];
+
+const a2i = (a) => (a[0] << 21) | (a[1] << 14) | (a[2] << 7) | a[3];
+const i2a = (n) => [(n >> 21) & 0x7f, (n >> 14) & 0x7f, (n >> 7) & 0x7f, n & 0x7f];
+const hex = (arr) => Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join(' ');
+const checksum = (body) => (128 - (body.reduce((s, b) => s + b, 0) % 128)) % 128;
+const memBase = (n) => MEM_BASE + (n - 1) * MEM_SIZE; // n = 0 → 30 00 00 00 = tijdelijke klank
+const TEMP = 0;
+const memLabel = (n) => (n === TEMP ? 'TEMP' : `U${String(n).padStart(3, '0')}`);
+
+/** Bytes → lijst {addr, len}. Gooit een fout bij een onverwachte kop of checksum. */
+function parseSyx(bytes) {
+  const recs = [];
+  let i = 0, k = 0;
+  while (i < bytes.length) {
+    if (bytes[i] !== 0xf0) throw new Error(`expected F0 at offset ${i}`);
+    let j = i + 1;
+    while (j < bytes.length && bytes[j] !== 0xf7) j++;
+    if (j >= bytes.length) throw new Error(`message ${k} without F7`);
+    const m = bytes.subarray(i, j + 1);
+    for (let h = 0; h < HEADER.length; h++)
+      if (m[h] !== HEADER[h]) throw new Error(`message ${k}: unexpected header ${hex(m.subarray(0, 7))}`);
+    if (m[6] !== DT1) throw new Error(`message ${k}: not DT1 (${m[6].toString(16)})`);
+    const body = Array.from(m.subarray(7, m.length - 2));
+    if (checksum(body) !== m[m.length - 2]) throw new Error(`message ${k}: checksum mismatch`);
+    recs.push({ addr: a2i(body.slice(0, 4)), data: body.slice(4) });
+    i = j + 1; k++;
+  }
+  return recs;
+}
+
+/** De 30 blokken van één memory (offset, aantal bytes), zoals de bulk dump ze indeelt. */
+const MEM_BLOCKS = [
+  [off3(0, 0x00, 0), 16], [off3(0, 0x10, 0), 16],
+  [off3(0, 0x20, 0), 2], [off3(0, 0x30, 0), 243], [off3(0, 0x31, 0x73), 112],
+  [off3(0, 0x40, 0), 2], [off3(0, 0x50, 0), 243], [off3(0, 0x51, 0x73), 112],
+  [off3(0, 0x60, 0), 2], [off3(0, 0x70, 0), 243], [off3(0, 0x71, 0x73), 112],
+  [off3(1, 0x00, 0), 2], [off3(1, 0x10, 0), 243], [off3(1, 0x11, 0x73), 112],
+  [off3(1, 0x20, 0), 4], [off3(1, 0x30, 0), 4], [off3(1, 0x40, 0), 4], [off3(1, 0x50, 0), 4],
+  [off3(1, 0x60, 0), 6], [off3(1, 0x70, 0), 8],
+  [off3(2, 0x00, 0), 13], [off3(2, 0x10, 0), 52],
+  ...[0x20, 0x30, 0x40, 0x50, 0x60, 0x70].map((b) => [off3(2, b, 0), 22]),
+  [off3(3, 0x00, 0), 22], [off3(3, 0x10, 0), 22],
+];
+const RQ1 = 0x11;
+/** Leesverzoek: F0 41 10 01 06 14 11 <adres> <aantal> <cs> F7. */
+function buildRQ1(addr, size) {
+  if (size < 1 || size > 512) throw new Error(`invalid size ${size}`);
+  const body = [...i2a(addr), ...i2a(size)];
+  return [...HEADER, RQ1, ...body, checksum(body), 0xf7];
+}
+/** Alle leesverzoeken voor memories van..tot (alleen binnen U001-U128). */
+function memoryRequests(from, to) {
+  if (!(from >= 1 && to <= 128 && from <= to)) throw new Error(`invalid range U${from}-U${to}`);
+  const out = [];
+  for (let n = from; n <= to; n++)
+    for (const [o, len] of MEM_BLOCKS) out.push({ n, addr: memBase(n) + o, len, msg: buildRQ1(memBase(n) + o, len) });
+  return out;
+}
+
+/** Eén leesverzoek per memory voor alleen de naam (16 bytes). */
+function nameRequests(from = 1, to = 128) {
+  const out = [];
+  for (let n = from; n <= to; n++) out.push({ n, addr: memBase(n), len: 16, msg: buildRQ1(memBase(n), 16) });
+  return out;
+}
+
+/** De 30 leesverzoeken voor de tijdelijke klank (30 00 00 00). */
+function tempRequests() {
+  return MEM_BLOCKS.map(([o, len]) => ({ n: TEMP, addr: memBase(TEMP) + o, len, msg: buildRQ1(memBase(TEMP) + o, len) }));
+}
+
+/**
+ * Live: bytes van de tijdelijke klank die verschillen van wat het pedaal al heeft (sent: adres → byte)
+ * → DT1-berichten van max. 16 aaneengesloten bytes. Weigert alles buiten 30 00 00 00 … vóór U001.
+ */
+const LIVE_MAX = 16;
+function liveMessages(d, sent) {
+  const lo = memBase(TEMP), hi = memBase(1);
+  const addrs = [];
+  for (const [a, v] of d.mem) if (a >= lo && a < hi && sent.get(a) !== v) addrs.push(a);
+  addrs.sort((x, y) => x - y);
+  const out = [];
+  for (const a of addrs) {
+    const last = out.at(-1);
+    if (last && a === last.addr + last.data.length && last.data.length < LIVE_MAX) last.data.push(d.get(a));
+    else out.push({ addr: a, data: [d.get(a)] });
+  }
+  return out.map((r) => {
+    if (r.addr < lo || r.addr + r.data.length > hi) throw new Error('outside the temporary sound');
+    return { ...r, msg: buildDT1(r.addr, r.data) };
+  });
+}
+
+/**
+ * „Bewaar in memory”: de tijdelijke klank als bewaarde memory n (1-128), in dezelfde 30 blokken als een memory-dump.
+ * DT1 naar 30 04 … schrijft rechtstreeks in de bewaarde memory, zonder WRITE (bevestigd met BULK LOAD op U001).
+ */
+function storeMessages(d, n) {
+  if (!Number.isInteger(n) || n < 1 || n > 128) throw new Error(`invalid memory ${n}`);
+  const src = memBase(TEMP), dst = memBase(n);
+  return MEM_BLOCKS.map(([o, len]) => {
+    const data = Array.from({ length: len }, (_, k) => d.get(src + o + k));
+    if (data.some((b) => b === undefined)) throw new Error('the temporary sound has not been read completely');
+    if (dst + o + len > memBase(n + 1)) throw new Error('outside the memory');
+    return { addr: dst + o, data, msg: buildDT1(dst + o, data) };
+  });
+}
+
+function buildDT1(addr, data) {
+  const body = [...i2a(addr), ...data];
+  return [...HEADER, DT1, ...body, checksum(body), 0xf7];
+}
+
+/** Een geladen dump: originele berichtindeling + bewerkbaar geheugen (adres → byte). */
+class Dump {
+  constructor(bytes) {
+    this.records = parseSyx(bytes);
+    this.orig = new Map();
+    for (const r of this.records) r.data.forEach((b, k) => this.orig.set(r.addr + k, b));
+    this.mem = new Map(this.orig);
+  }
+  get(addr) { return this.mem.get(addr); }
+  has(addr) { return this.mem.has(addr); }
+  set(addr, v) {
+    if (!this.mem.has(addr)) throw new Error(`address ${hex(i2a(addr))} is not in this dump`);
+    if (!Number.isInteger(v) || v < 0 || v > 127) throw new Error(`invalid byte value ${v}`);
+    this.mem.set(addr, v);
+  }
+  /** Berichten in dezelfde indeling als het origineel, met huidige data (optioneel gefilterd). */
+  messages(filter = () => true) {
+    return this.records.filter((r) => filter(r.addr, r.data.length))
+      .map((r) => buildDT1(r.addr, r.data.map((_, k) => this.mem.get(r.addr + k))));
+  }
+  toBytes(filter) { return Uint8Array.from(this.messages(filter).flat()); }
+  changes() {
+    const out = [];
+    for (const [a, v] of this.mem) if (this.orig.get(a) !== v) out.push({ addr: a, from: this.orig.get(a), to: v });
+    return out.sort((x, y) => x.addr - y.addr);
+  }
+  /** Gelezen DT1-berichten invoegen: die adressen gelden daarna als vers (geen wijziging). */
+  merge(bytes) {
+    const recs = parseSyx(bytes);
+    for (const r of recs) {
+      this.records = this.records.filter((x) => x.addr !== r.addr);
+      this.records.push(r);
+      r.data.forEach((b, k) => { this.orig.set(r.addr + k, b); this.mem.set(r.addr + k, b); });
+    }
+    this.records.sort((a, b) => a.addr - b.addr);
+    return recs.length;
+  }
+  /** Memories waarvan minstens de naam gekend is. */
+  named() {
+    const out = [];
+    for (let n = 1; n <= 128; n++) if (this.mem.has(memBase(n)) && this.mem.has(memBase(n) + 15)) out.push(n);
+    return out;
+  }
+  memories() {
+    const out = [];
+    // aanwezig = naam én laatste byte van het FX4-parameterblok zitten in de dump
+    for (let n = 0; n <= 128; n++) // 0 = tijdelijke klank (alleen na „Live”)
+      if (this.mem.has(memBase(n)) && this.mem.has(memBase(n) + FX_PARAMS[3] + PARAM_LEN - 1)) out.push(n);
+    return out;
+  }
+}
+
+// ---------- memory-velden ----------
+function getName(d, n) {
+  const b = memBase(n);
+  return String.fromCharCode(...Array.from({ length: 16 }, (_, k) => d.get(b + k)));
+}
+function setName(d, n, s) {
+  const clean = Array.from(s.slice(0, 16)).map((c) => {
+    const x = c.charCodeAt(0);
+    return x >= 32 && x <= 126 ? x : 0x3f; // '?'
+  });
+  while (clean.length < 16) clean.push(0x20);
+  clean.forEach((x, k) => d.set(memBase(n) + k, x));
+}
+function getFx(d, n, i) {
+  const h = memBase(n) + FX_HEADER[i];
+  return { on: d.get(h) === 1, type: d.get(h + 1) };
+}
+function setFxOn(d, n, i, on) { d.set(memBase(n) + FX_HEADER[i], on ? 1 : 0); }
+function setFxType(d, n, i, code) {
+  if (code < 0 || code > 0x2d) throw new Error(`type code ${code} out of range`);
+  d.set(memBase(n) + FX_HEADER[i] + 1, code);
+}
+
+// ---------- parameters volgens mapping.json ----------
+function nibbles(spec) { return spec.ui?.nibbles || 0; }
+
+/** "02 00 04" → offset binnen een memory. */
+const parseOff = (str) => { const [a, b, c] = str.split(' ').map((x) => parseInt(x, 16)); return off3(a, b, c); };
+
+/** Ruwe waarde op een absoluut adres (u8 of nibbles volgens spec.ui.nibbles). */
+function readAt(d, a, spec) {
+  const nb = nibbles(spec);
+  if (!nb) return d.get(a);
+  let v = 0;
+  for (let k = 0; k < nb; k++) v = (v << 4) | (d.get(a + k) & 0x0f);
+  return v;
+}
+function writeAt(d, a, spec, v) {
+  const nb = nibbles(spec);
+  if (!nb) return d.set(a, v);
+  if (v < 0 || v >= 1 << (4 * nb)) throw new Error(`value ${v} does not fit in ${nb} nibbles`);
+  for (let k = nb - 1; k >= 0; k--) { d.set(a + k, v & 0x0f); v >>= 4; }
+}
+/** FX-parameter i (0-3) van memory n. */
+const readRaw = (d, n, i, spec) => readAt(d, memBase(n) + FX_PARAMS[i] + spec.offset, spec);
+const writeRaw = (d, n, i, spec, v) => writeAt(d, memBase(n) + FX_PARAMS[i] + spec.offset, spec, v);
+/** Memoryveld (spec.rel = offset binnen de memory, uit memGroups). */
+const readField = (d, n, spec) => readAt(d, memBase(n) + spec.rel, spec);
+const writeField = (d, n, spec, v) => {
+  if (spec.ui.readonly || spec.ui.kind === 'readonly') throw new Error(`${spec.name} is read-only`);
+  writeAt(d, memBase(n) + spec.rel, spec, v);
+};
+
+const ASSIGN_BASE = ['02 20 00', '02 30 00', '02 40 00', '02 50 00', '02 60 00', '02 70 00', '03 00 00', '03 10 00'];
+const MEMORY_MIDI_BASE = '02 10 00', MEMORY_MIDI_LEN = 13;
+
+/**
+ * Memoryvelden met een ui-spec, in groepen: [{title, specs:[{name, rel, ui, status, …}]}].
+ * STRUCTURE en de PLACE-velden zijn alleen-lezen: het pedaal herschikt bij een wijziging zelf de CHAIN.
+ */
+function memGroups(m) {
+  const groups = new Map();
+  const add = (g, spec) => { if (!groups.has(g)) groups.set(g, []); groups.get(g).push(spec); };
+  for (const [name, f] of Object.entries(m.memory.fields)) {
+    if (!f.ui) continue;
+    const ro = name === 'STRUCTURE' || name.endsWith(' PLACE');
+    const g = ro ? 'ROUTING' : name.split(' ')[0];
+    add(g, { ...f, name: ro ? name : name.slice(g.length + 1), rel: parseOff(f.offset),
+      ui: ro ? { ...f.ui, readonly: true } : f.ui });
+  }
+  const order = ['STRUCTURE', 'NS1 PLACE', 'NS2 PLACE', 'FV PLACE'];
+  groups.get('ROUTING')?.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+  for (let k = 0; k < 4; k++)
+    for (const [name, f] of Object.entries(m.memory.memory_midi.fields))
+      if (f.ui) add(`MEMORY MIDI ${k + 1}`, { ...f, name, rel: parseOff(MEMORY_MIDI_BASE) + k * MEMORY_MIDI_LEN + f.offset,
+        status: k ? 'assumed' : f.status });
+  ASSIGN_BASE.forEach((b, k) => {
+    for (const [name, f] of Object.entries(m.memory.assign.fields))
+      if (f.ui) add(`ASSIGN ${k + 1}`, { ...f, name, rel: parseOff(b) + f.offset });
+  });
+  return [...groups].map(([title, specs]) => ({ title, specs }));
+}
+
+/** TARGET-volgnummer (TARGET list van de gids) → leesbare tekst. 337 plaatsen per FX, FX1 begint op 4. */
+function describeTarget(t) {
+  if (t < 4) return `FUNCTION ${t}`;
+  if (t < 4 + 4 * 337) {
+    const fx = Math.floor((t - 4) / 337), k = (t - 4) % 337;
+    if (k === 0) return `FX${fx + 1} ON/OFF`;
+    if (k === 1) return `FX${fx + 1} FX TYPE`;
+    return `FX${fx + 1} parameter ${k - 1}`;
+  }
+  return `other (${t})`;
+}
+
+/** Opgeslagen → weergave (getal) voor kind=num. */
+function rawToDisplay(spec, raw) {
+  const u = spec.ui, scale = u.scale || 1;
+  return +(((raw - (u.add || 0)) * scale).toFixed(scale < 1 ? 1 : 0));
+}
+function displayToRaw(spec, disp) {
+  const u = spec.ui, scale = u.scale || 1;
+  if (disp < u.min || disp > u.max) throw new Error(`value ${disp} out of range ${u.min}–${u.max}`);
+  return Math.round(disp / scale) + (u.add || 0);
+}
+
+/** Lijst van keuzes [{index, label, known}] voor kind=list. */
+function listChoices(spec, mapping) {
+  const u = spec.ui;
+  if (u.known) return Object.entries(u.known).map(([k, v]) => ({ index: +k, label: v }));
+  const values = u.values === 'self' ? spec.values : mapping.value_tables[u.table].values;
+  return values.map((label, index) => ({ index, label })).filter((c) => c.index >= (u.min_index || 0));
+}
+
+/** BPM-noten na het getalbereik (ui.notes = {from, table}): [{raw, label}]. */
+function noteChoices(spec, mapping) {
+  const nt = spec.ui && spec.ui.notes;
+  if (!nt) return [];
+  const vals = mapping.value_tables[nt.table].values;
+  const list = nt.reverse ? [...vals].reverse() : vals; // reverse: kort → lang (bv. DELAY TIME)
+  return list.map((label, i) => ({ raw: nt.from + i, label }));
+}
+
+/** Alleen de parameters die bij het gekozen subtype horen (spec.only_for = lijst van TYPE-labels). */
+function visibleSpecs(dump, n, i, specs) {
+  if (!specs) return specs;
+  const typeSpec = specs.find((s) => s.name === 'TYPE' && Array.isArray(s.values));
+  if (!typeSpec) return specs;
+  const sub = typeSpec.values[readRaw(dump, n, i, typeSpec)];
+  return specs.filter((s) => !Array.isArray(s.only_for) || s.only_for.includes(sub));
+}
+
+function typeName(mapping, code) {
+  const e = mapping.fx_types[`0x${code.toString(16).toUpperCase().padStart(2, '0')}`];
+  return e ? e.name : `? (${code})`;
+}
+function paramSpecs(mapping, typeCode) {
+  const t = mapping.fx_params[typeName(mapping, typeCode)];
+  if (!t) return null;
+  // Alleen parameters met een ui-spec: onbekende bytes (zonder ui) staan wel in mapping.json, niet in de editor.
+  return Object.entries(t)
+    .filter(([, spec]) => spec && typeof spec === 'object' && spec.ui)
+    .map(([name, spec]) => ({ name, ...spec }));
+}
+
+// ---------- CHAIN (volgorde van de blokken) ----------
+// 00 10 00, 16 bytes: gelinkte lijst, byte i = ID van het blok na blok i; 0 = begin/einde. Bevestigd (watch 2026-12-07):
+// 1-4 = FX1-FX4 (FV PLACE FX3 zette 7 direct na 3), 5 = NS1, 6 = NS2, 7 = FV, 8 = S/R (bevestigd 2026-12-11).
+// 9-11 = DIV/MIX (vermoed).
+const CHAIN_OFF = off3(0, 0x10, 0);
+const CHAIN_LEN = 12;
+const PLACE_OF = { 5: off3(2, 0, 1), 6: off3(2, 0, 2), 7: off3(2, 0, 3) }; // NS1, NS2, FV → PLACE (1-4 = FX1-FX4)
+
+/** De blokken in volgorde (zonder 0). Gooit een fout als de lijst geen volledige kring over 0-11 is. */
+function chainList(d, n) {
+  const b = memBase(n) + CHAIN_OFF;
+  const next = Array.from({ length: CHAIN_LEN }, (_, k) => d.get(b + k));
+  const out = [];
+  for (let x = next[0], g = 0; x !== 0; x = next[x], g++) {
+    if (!(x >= 1 && x < CHAIN_LEN) || g >= CHAIN_LEN) throw new Error('CHAIN unreadable');
+    out.push(x);
+  }
+  if (out.length !== CHAIN_LEN - 1 || new Set(out).size !== out.length) throw new Error('CHAIN incomplete');
+  return out;
+}
+
+/** FX-volgorde zoals het pedaal ze in CHAIN toont: lijst van FX-indexen 0-3. */
+function fxOrder(d, n) {
+  return chainList(d, n).filter((x) => x <= 4).map((x) => x - 1);
+}
+
+/**
+ * Nieuwe FX-volgorde (lijst van FX-indexen 0-3). Een NS1/NS2/FV die vlak na een FX staat en daar volgens zijn PLACE
+ * hoort, verhuist mee; al de rest (S/R, DIV, MIX, NS/FV elders) blijft op zijn plaats.
+ */
+function setFxOrder(d, n, order) {
+  if (order.length !== 4 || [...order].sort().join() !== '0,1,2,3') throw new Error(`invalid order ${order}`);
+  const list = chainList(d, n);
+  const units = new Map(), slots = [];
+  for (let k = 0; k < list.length; k++) {
+    const x = list[k];
+    if (x > 4) { slots.push(x); continue; }
+    const u = [x];
+    while (k + 1 < list.length && PLACE_OF[list[k + 1]] !== undefined && d.get(memBase(n) + PLACE_OF[list[k + 1]]) === x)
+      u.push(list[++k]);
+    units.set(x, u);
+    slots.push(null); // hier komt een FX
+  }
+  const queue = order.map((i) => units.get(i + 1));
+  const flat = slots.flatMap((s) => (s === null ? queue.shift() : [s]));
+  const seq = [0, ...flat];
+  const b = memBase(n) + CHAIN_OFF;
+  seq.forEach((x, k) => d.set(b + x, seq[(k + 1) % seq.length]));
+}
+
+const SR_ID = 8;
+
+/** SYSTEM → HARDWARE SETTING → S/R MODE (0 = STEREO I/O, 1 = SEND/RETURN); geldt voor alle memories.
+ *  Bevestigd 2026-12-11: lezen met RQ1 en schrijven met één DT1 werken, het pedaal toont de nieuwe stand meteen. */
+const SR_MODE_ADDR = (0x10 << 21) | 5;
+const SR_MODES = ['STEREO I/O', 'SEND/RETURN'];
+const srModeRequest = () => ({ n: null, addr: SR_MODE_ADDR, len: 1, msg: buildRQ1(SR_MODE_ADDR, 1) });
+function srModeMessage(v) {
+  if (v !== 0 && v !== 1) throw new Error(`invalid S/R MODE ${v}`);
+  return buildDT1(SR_MODE_ADDR, [v]);
+}
+
+/** Plaats van SEND/RETURN: aantal effecten (FX1-FX4) vóór het S/R-blok in de CHAIN (0 = vóór FX1, 4 = na FX4). */
+function srPlace(d, n) {
+  const list = chainList(d, n);
+  return list.slice(0, list.indexOf(SR_ID)).filter((x) => x <= 4).length;
+}
+
+/**
+ * Zet SEND/RETURN na het k-de effect in de CHAIN (0 = vóór FX1). NS1/NS2/FV die bij dat effect horen (PLACE),
+ * blijven er direct achter; S/R komt daarna.
+ */
+function setSrPlace(d, n, k) {
+  if (!(k >= 0 && k <= 4)) throw new Error(`invalid S/R place ${k}`);
+  if (srPlace(d, n) === k) return; // al goed: niets verschuiven (bv. fabrieksplaats tussen DIV en MIX)
+  const list = chainList(d, n).filter((x) => x !== SR_ID);
+  let at;
+  if (k === 0) at = list.findIndex((x) => x <= 4);
+  else {
+    let seen = 0;
+    at = list.findIndex((x) => x <= 4 && ++seen === k) + 1;
+    const fx = list[at - 1];
+    while (at < list.length && PLACE_OF[list[at]] !== undefined && d.get(memBase(n) + PLACE_OF[list[at]]) === fx) at++;
+  }
+  list.splice(at, 0, SR_ID);
+  const seq = [0, ...list];
+  const b = memBase(n) + CHAIN_OFF;
+  seq.forEach((x, i) => d.set(b + x, seq[(i + 1) % seq.length]));
+}
+
+/** FX op positie from (0-3) naar positie to; de andere schuiven op. */
+function moveFx(d, n, from, to) {
+  const o = fxOrder(d, n);
+  const [x] = o.splice(from, 1);
+  o.splice(to, 0, x);
+  setFxOrder(d, n, o);
+}
+
+// ---------- favorieten: instellingen van één effecttype ----------
+/** Bytebereik [van, tot) van een type in het parameterblok (alle gemapte offsets van dat type). */
+function typeRange(mapping, typeCode) {
+  const t = mapping.fx_params[typeName(mapping, typeCode)];
+  if (!t) return null;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of Object.values(t)) {
+    if (!s || typeof s !== 'object' || !Number.isInteger(s.offset)) continue;
+    lo = Math.min(lo, s.offset);
+    hi = Math.max(hi, s.offset + (s.ui?.nibbles || 1));
+  }
+  return lo < hi ? [lo, hi] : null;
+}
+
+/** Favoriet uit FX i van memory n: {type, typeName, bytes} (alleen de bytes van dat type). */
+function captureFx(d, n, i, mapping) {
+  const { type } = getFx(d, n, i);
+  const r = typeRange(mapping, type);
+  if (!r) throw new Error(`${typeName(mapping, type)}: parameters not mapped`);
+  const base = memBase(n) + FX_PARAMS[i];
+  return { type, typeName: typeName(mapping, type), from: r[0],
+    bytes: Array.from({ length: r[1] - r[0] }, (_, k) => d.get(base + r[0] + k)) };
+}
+
+/** Favoriet op FX i van memory n zetten: type + die bytes. ON/OFF blijft zoals het was. */
+function applyFx(d, n, i, fav) {
+  if (!Array.isArray(fav.bytes) || !Number.isInteger(fav.from) || fav.from < 0 || fav.from + fav.bytes.length > PARAM_LEN)
+    throw new Error('invalid favorite');
+  setFxType(d, n, i, fav.type);
+  const base = memBase(n) + FX_PARAMS[i];
+  fav.bytes.forEach((v, k) => d.set(base + fav.from + k, v));
+}
+
+// ---------- FX-nummers gelijk aan de CHAIN ----------
+const PRESET_FX = [5, 10, 18, 22]; // FX1 OFF/ON, FX1 TRIGGER, FX1 WAH, FX1 PEDALBEND (telkens FX1-FX4 na elkaar)
+const nibGet = (d, a, k) => { let v = 0; for (let j = 0; j < k; j++) v = (v << 4) | (d.get(a + j) & 15); return v; };
+const nibSet = (d, a, k, v) => { for (let j = k - 1; j >= 0; j--) { d.set(a + j, v & 15); v >>= 4; } };
+
+/**
+ * Hernummert FX1-FX4 zodat FX1 het eerste effect in de CHAIN is, FX2 het tweede, …: ON/OFF, type en parameters
+ * verhuizen naar het nieuwe slot; CHAIN, NS/FV PLACE en ASSIGN-verwijzingen naar een effect gaan mee.
+ * Geeft de oude → nieuwe index terug (of null als er niets te doen was).
+ */
+function renumberFx(d, n) {
+  const order = fxOrder(d, n); // order[k] = oude index op chainpositie k
+  if (order.every((x, k) => x === k)) return null;
+  const newOf = []; order.forEach((old, k) => { newOf[old] = k; });
+  const base = memBase(n);
+  // 1. inhoud van de slots
+  const take = (i) => ({ h: [0, 1].map((k) => d.get(base + FX_HEADER[i] + k)),
+    p: Array.from({ length: PARAM_LEN }, (_, k) => d.get(base + FX_PARAMS[i] + k)) });
+  const slots = [0, 1, 2, 3].map(take);
+  slots.forEach((s, old) => {
+    const i = newOf[old];
+    s.h.forEach((v, k) => d.set(base + FX_HEADER[i] + k, v));
+    s.p.forEach((v, k) => d.set(base + FX_PARAMS[i] + k, v));
+  });
+  // 2. CHAIN: ID's 1-4 hernoemen
+  const id = (x) => (x >= 1 && x <= 4 ? newOf[x - 1] + 1 : x);
+  const cb = base + CHAIN_OFF;
+  const next = Array.from({ length: CHAIN_LEN }, (_, k) => d.get(cb + k));
+  next.forEach((nx, a) => d.set(cb + id(a), id(nx)));
+  // 3. NS1/NS2/FV PLACE (1-4 = FX1-FX4)
+  for (const o of Object.values(PLACE_OF)) { const v = d.get(base + o); if (v >= 1 && v <= 4) d.set(base + o, id(v)); }
+  // 4. ASSIGN 1-8: PRESET en TARGET die naar een effect wijzen
+  ASSIGN_BASE.forEach((b, k) => {
+    const a = base + parseOff(b);
+    const preset = d.get(a + 2), target = nibGet(d, a + 6, 3);
+    for (const p0 of PRESET_FX) if (preset >= p0 && preset < p0 + 4) d.set(a + 2, p0 + newOf[preset - p0]);
+    if (target >= 4 && target < 4 + 4 * 337) {
+      const fx = Math.floor((target - 4) / 337);
+      nibSet(d, a + 6, 3, target + (newOf[fx] - fx) * 337);
+    }
+  });
+  return newOf;
+}
+
+return { HEADER, DT1, MEM_BASE, MEM_SIZE, PARAM_LEN, FX_HEADER, FX_PARAMS, a2i, i2a, hex, checksum, memBase, TEMP, memLabel, parseSyx, MEM_BLOCKS, RQ1, buildRQ1, memoryRequests, nameRequests, tempRequests, LIVE_MAX, liveMessages, storeMessages, buildDT1, Dump, getName, setName, getFx, setFxOn, setFxType, parseOff, readAt, writeAt, readRaw, writeRaw, readField, writeField, memGroups, describeTarget, rawToDisplay, displayToRaw, listChoices, noteChoices, visibleSpecs, typeName, paramSpecs, CHAIN_OFF, CHAIN_LEN, chainList, fxOrder, setFxOrder, SR_ID, SR_MODE_ADDR, SR_MODES, srModeRequest, srModeMessage, srPlace, setSrPlace, moveFx, typeRange, captureFx, applyFx, renumberFx };
+})();
+// EX-4 editor: UI. Logica zit in ex4.js, de mapping in mapping.json.
+
+const $ = (s) => document.querySelector(s);
+const fill = (node, ...kids) => node.replaceChildren(...kids.flat().filter((k) => k != null));
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k);
+  return e;
+};
+
+const state = { srMode: null, mapping: null, dump: null, raw: null, fileName: '', mem: 1, midi: null, out: null, input: null,
+  live: false, liveSent: null, liveCount: 0, view: 'memory',
+  ex4ch: +(localStorage.getItem('ex4ch') || 1) };
+const SEND_PAUSE_MS = 50;
+const VERSIE = 'offline · 11 Dec 2026'; // zichtbaar in de kop: oude pagina = niet herladen
+const FX_LABEL = ['FX1', 'FX2', 'FX3', 'FX4'];
+
+function status(msg, kind = '') {
+  const s = $('#status');
+  s.textContent = msg;
+  s.className = 'status ' + kind;
+}
+
+/** Lokale tijd als 20261207-173704 (zoals de bestanden in dumps/ en backups/). */
+function localStamp(d = new Date()) {
+  const p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+// ---------- laden ----------
+let EMPTY_HTML = null; // vaste starttekst uit index.html
+async function init() {
+  EMPTY_HTML = $('#editor').innerHTML;
+  $('#versie').textContent = VERSIE;
+  state.mapping = MAPPING;
+  $('#file').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (f) loadBytes(new Uint8Array(await f.arrayBuffer()), f.name);
+    e.target.value = '';
+  });
+  $('#midi').addEventListener('click', connectMidi);
+  $('#receive').addEventListener('click', receiveDump);
+  $('#read').addEventListener('click', confirmRead);
+  $('#live').addEventListener('click', toggleLive);
+  $('#store').addEventListener('click', confirmStore);
+  $('#store-to').addEventListener('input', fillStoreBody);
+  $('#ex4ch').value = state.ex4ch;
+  $('#ex4ch').addEventListener('change', (e) => { state.ex4ch = Math.min(16, Math.max(1, +e.target.value || 1)); e.target.value = state.ex4ch; localStorage.setItem('ex4ch', state.ex4ch); });
+  for (const id of ['#save', '#read', '#receive', '#live']) $(id).addEventListener('click', () => { $('details.meer').open = false; });
+  $('#read-from').addEventListener('input', fillReadBody);
+  $('#read-to').addEventListener('input', fillReadBody);
+  $('#save').addEventListener('click', saveSyx);
+  // ?file=../dumps/xxx.syx laadt meteen een dump van de lokale server
+  const f = new URLSearchParams(location.search).get('file');
+  if (f) {
+    const r = await fetch(f);
+    if (r.ok) loadBytes(new Uint8Array(await r.arrayBuffer()), f.split('/').pop());
+    else status(`Cannot load ${f} (${r.status})`, 'err');
+  }
+  if (state.view !== 'memory') render();
+}
+
+function loadBytes(bytes, name) {
+  if (state.dump && state.dump.changes().length &&
+      !confirm('There are unsaved changes. Load another dump anyway?')) return;
+  let d;
+  try { d = new ex4.Dump(bytes); } catch (err) { status(`Cannot read ${name}: ${err.message}`, 'err'); return; }
+  const rt = d.toBytes();
+  const same = rt.length === bytes.length && rt.every((b, i) => b === bytes[i]);
+  state.dump = d; state.raw = bytes; state.fileName = name;
+  const mems = d.memories();
+  const want = +new URLSearchParams(location.search).get('mem'); // ?mem=98 kiest meteen U098
+  state.mem = mems.includes(want) ? want : (mems[0] ?? null);
+  status(`${name}: ${d.records.length} messages, ${mems.length} memories, checksums OK, round trip ${same ? 'byte-identical' : 'NOT identical'}`,
+    same ? 'ok' : 'err');
+  $('#save').disabled = false;
+  render();
+}
+
+// ---------- weergave ----------
+function render() {
+  if (state.live) liveSend();
+  renderMemList();
+  renderEditor();
+  renderChanges();
+}
+
+function memChanged(n) {
+  if (!state.dump) return false;
+  const lo = ex4.memBase(n), hi = lo + ex4.MEM_SIZE;
+  return state.dump.changes().some((c) => c.addr >= lo && c.addr < hi);
+}
+
+function renderMemList() {
+  const nav = $('#memlist');
+  nav.replaceChildren();
+  if (!state.dump) return;
+  const d = state.dump, full = d.memories();
+  for (const n of [...new Set([...full, ...d.named()])].sort((a, b) => a - b)) {
+    nav.append(el('button', {
+      class: 'mem' + (n === state.mem ? ' active' : '') + (memChanged(n) ? ' changed' : '') + (full.includes(n) ? '' : ' notloaded'),
+      onclick: () => selectMemory(n),
+    }, el('span', { class: 'num' }, ex4.memLabel(n)), ex4.getName(d, n).trimEnd()));
+  }
+}
+
+function renderEditor() {
+  const sec = $('#editor');
+  if (!state.dump || state.mem == null) { if (EMPTY_HTML != null) sec.innerHTML = EMPTY_HTML; return; }
+  const d = state.dump, n = state.mem, m = state.mapping;
+  if (!d.memories().includes(n)) {
+    fill(sec, el('div', { class: 'memhead' }, el('span', { class: 'num big' }, ex4.memLabel(n)),
+      el('span', { class: 'muted' }, state.out ? 'Reading from the pedal…' : 'Not read yet. Connect MIDI to read this memory.')));
+    return;
+  }
+  alignChain(d, n);
+  const canSend = !!state.out && n !== ex4.TEMP;
+  fill(sec,
+    el('div', { class: 'memhead' },
+      el('span', { class: 'num big' }, ex4.memLabel(n)),
+      el('input', {
+        class: 'name', maxlength: 16, value: ex4.getName(d, n).trimEnd(), spellcheck: 'false',
+        'aria-label': 'Memory name',
+        onchange: (e) => { ex4.setName(d, n, e.target.value); render(); },
+      }),
+      el('span', { class: 'grow' }),
+      n === ex4.TEMP ? null : el('button', { id: 'send', class: 'btn warn', disabled: !canSend, onclick: confirmSend,
+        title: canSend ? '' : 'Connect MIDI first' }, 'Send to EX-4…')),
+    chainRow(d, n, m),
+    favBar(),
+    el('h2', { class: 'section' }, 'Memory settings'),
+    el('p', { class: 'small muted' }, 'Change the order of the effects by dragging the blocks above. ',
+      'For ASSIGN, PREF lives in the SYSTEM area: if it is set to SYSTEM, the pedal uses the ASSIGN values from SYSTEM, not these.'),
+    el('div', { class: 'fxgrid' }, memGroups().filter((g) => !(g.title === 'S/R' && srOn(d, n))).map((g) => el('div', { class: 'fx group' },
+      el('div', { class: 'fxhead' }, el('span', { class: 'fxlabel' }, g.title === 'S/R' ? 'SEND/RETURN (effects loop)' : g.title)),
+      el('div', { class: 'params' }, g.specs.map((s) => fieldRow(d, n, s, g.specs)), g.title === 'S/R' ? srExtra(d, n) : null)))),
+  );
+}
+
+/** Sleepicoon (vier pijlen) rechtsboven in een blok; slepen aan dit icoon of aan de kop verplaatst het blok. */
+const MOVE_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3' +
+  'M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg>';
+function moveHandle() {
+  const h = el('span', { class: 'movehandle', title: 'Drag to move the block' });
+  h.innerHTML = MOVE_SVG;
+  return h;
+}
+
+// ---------- SEND/RETURN als blok in de effectrij ----------
+const srGroup = () => memGroups().find((g) => g.title === 'S/R');
+const srSpec = (name) => srGroup()?.specs.find((x) => x.name === name);
+const srOn = (d, n) => { const sw = srSpec('SW'); return !!(sw && ex4.readField(d, n, sw)); };
+
+/** FX1-FX4 in volgorde; staat S/R aan, dan zit het S/R-blok ertussen op zijn plaats in de chain. */
+function chainRow(d, n, m) {
+  const cards = [0, 1, 2, 3].map((i) => fxCard(d, n, i, m));
+  let place = null;
+  if (srOn(d, n)) { try { place = ex4.srPlace(d, n); } catch { /* CHAIN onleesbaar */ } }
+  if (place != null) cards.splice(place, 0, srCard(d, n, place));
+  const cols = cards.map((c) => (c.dataset.sr != null ? 'minmax(0, .85fr)' : 'minmax(0, 1fr)')).join(' ');
+  return el('div', { class: 'fxgrid chain' + (place != null ? ' withsr' : ''), style: place != null ? `--cols: ${cols}` : '' }, cards);
+}
+
+function srCard(d, n, place) {
+  const sw = srSpec('SW');
+  const card = el('div', { class: 'fx on sr', 'data-sr': place },
+    el('div', { class: 'fxhead', title: 'Drag the block (by its header) to another place between the effects',
+      onpointerdown: (e) => { if (e.button === 0 && !e.target.closest('button, select, input')) startDragSr(e, d, n, card); } },
+      el('span', { class: 'fxlabel' }, 'S/R'),
+      el('button', { class: 'toggle', 'aria-pressed': 'true', title: 'Turn the effects loop off',
+        onclick: () => { ex4.writeField(d, n, sw, 0); render(); } }, 'ON'),
+      el('span', { class: 'small muted' }, 'effects loop'), moveHandle()),
+    el('div', { class: 'params' }, srGroup().specs.filter((x) => x.name !== 'SW').map((x) => fieldRow(d, n, x, srGroup().specs))),
+    srModeRow(),
+  );
+  return card;
+}
+
+/** S/R-blok slepen: loslaten op de linkerhelft van een effect = ervoor, rechterhelft = erna. */
+function startDragSr(e, d, n, card) {
+  e.preventDefault();
+  card.classList.add('dragging');
+  document.body.classList.add('dragfx');
+  let over = null;
+  const target = (ev) => document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.fxgrid.chain .fx[data-fx]');
+  const side = (t, ev) => { const r = t.getBoundingClientRect(); return ev.clientX < r.left + r.width / 2 ? 'before' : 'after'; };
+  const mark = (t, ev) => {
+    over?.classList.remove('over', 'before', 'after');
+    over = t || null;
+    over?.classList.add('over', side(over, ev));
+  };
+  const onMove = (ev) => mark(target(ev), ev);
+  const onUp = (ev) => {
+    document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp);
+    document.body.classList.remove('dragfx'); card.classList.remove('dragging');
+    const t = target(ev);
+    over?.classList.remove('over', 'before', 'after');
+    if (!t) return;
+    const pos = [...t.parentNode.querySelectorAll('.fx[data-fx]')].indexOf(t); // plaats van dat effect in de rij (0-3)
+    try { ex4.setSrPlace(d, n, side(t, ev) === 'before' ? pos : pos + 1); } catch (err) { status(err.message, 'err'); }
+    render();
+  };
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+}
+
+// ---------- S/R MODE op het pedaal (SYSTEM, geldt voor alle memories) ----------
+async function readSrMode() {
+  if (!state.out || !state.input) return;
+  try {
+    const m = await queue(() => request(ex4.srModeRequest()));
+    state.srMode = m[11];
+  } catch (err) { state.srMode = null; status(`Reading S/R MODE: ${err.message}`, 'err'); }
+  render();
+}
+
+/** Schakelaar STEREO I/O | SEND/RETURN; omzetten vraagt eerst bevestiging. */
+function srModeRow() {
+  const cur = state.srMode;
+  const btn = (v) => el('button', { class: 'btn small' + (cur === v ? ' primary' : ''), 'aria-pressed': cur === v ? 'true' : 'false',
+    disabled: !state.out || cur == null || cur === v, onclick: () => confirmSrMode(v) }, ex4.SR_MODES[v]);
+  return el('div', { class: 'srmode' },
+    el('div', { class: 'small' }, el('b', {}, 'S/R MODE on the pedal'), ' (for all memories)'),
+    el('div', { class: 'srbtns' }, btn(0), btn(1)),
+    cur == null ? el('p', { class: 'small muted' }, state.out ? 'Not read yet.' : 'Connect MIDI to read the setting.')
+      : cur === 0 ? el('p', { class: 'small warntext' }, 'Set to STEREO I/O: the effects loop does nothing now.') : null);
+}
+
+function confirmSrMode(v) {
+  const msg = ex4.srModeMessage(v);
+  fill($('#confirm-body'),
+    el('p', {}, 'Set S/R MODE on the pedal to ', el('b', {}, ex4.SR_MODES[v]), ' (MENU → HARDWARE SETTING).'),
+    el('p', { class: 'small' }, 'This is a system setting: it applies at once to ', el('b', {}, 'all memories'), '. ',
+      v === 1 ? 'INPUT R becomes the return and OUTPUT R the send; there is no stereo then.' : 'INPUT R and OUTPUT R become normal stereo jacks again.'),
+    el('p', { class: 'small warntext' }, 'First unplug the cables from INPUT R and OUTPUT R and reconnect them correctly afterwards, or a feedback loop can occur (manual).'),
+    el('p', { class: 'small' }, 'One message to ', state.out.name, ', then the editor reads the setting back:'),
+    el('code', { class: 'hex' }, ex4.hex(msg).toUpperCase()),
+  );
+  const dlg = $('#confirm'), h = dlg.querySelector('h2'), titel = h.textContent;
+  h.textContent = 'Change S/R MODE on the pedal?';
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener('close', async () => {
+    h.textContent = titel;
+    if (dlg.returnValue !== 'ok') { status('S/R MODE: cancelled. Nothing was sent.'); return; }
+    state.out.send(msg);
+    await new Promise((r) => setTimeout(r, 400));
+    await readSrMode();
+    status(state.srMode === v ? `S/R MODE is now ${ex4.SR_MODES[v]}.` : 'S/R MODE: the pedal did not take the change.',
+      state.srMode === v ? 'ok' : 'err');
+  }, { once: true });
+}
+
+/** SEND/RETURN: plaats in de chain (na welk effect) en uitleg. */
+const SR_PLACE = { name: 'PLACE', values: ['before FX1', 'after FX1', 'after FX2', 'after FX3', 'after FX4'], ui: { kind: 'list', values: 'self' },
+  status: 'confirmed: S/R = block 8 in the CHAIN (2026-12-11)' };
+function srExtra(d, n) {
+  let place = null;
+  try { place = ex4.srPlace(d, n); } catch { /* CHAIN onleesbaar: geen keuze tonen */ }
+  return [
+    place == null ? null : paramRow(SR_PLACE, place, (v) => { ex4.setSrPlace(d, n, v); render(); }),
+    srModeRow(),
+  ];
+}
+
+let groupsCache = null;
+const memGroups = () => (groupsCache ??= ex4.memGroups(state.mapping));
+
+function fieldRow(d, n, s, siblings) {
+  if (s.ui.kind === 'readonly') {
+    const raw = ex4.readField(d, n, s);
+    let text = String(raw);
+    const tgt = siblings.find((x) => x.name === 'TARGET');
+    const tRaw = tgt ? ex4.readField(d, n, tgt) : null;
+    if (s.name === 'TARGET') text = `${ex4.describeTarget(raw)} (${raw})`;
+    else if (tgt && /FX TYPE$/.test(ex4.describeTarget(tRaw))) text = `${ex4.typeName(state.mapping, raw)} (${raw})`;
+    return el('div', { class: 'param' }, el('label', { title: s.status || '' }, s.name), el('span', { class: 'ro' }, text));
+  }
+  return paramRow(s, ex4.readField(d, n, s), (v) => ex4.writeField(d, n, s, v));
+}
+
+// ---------- volgorde: FX1-FX4 = volgorde in de CHAIN ----------
+/** De editor is de baas: FX1-FX4 zoals getoond (= weergave op het pedaal) is ook de klankvolgorde. Wijkt de CHAIN
+ *  op het pedaal daarvan af, dan wordt de CHAIN gelijkgezet aan FX1 → FX2 → FX3 → FX4 (de effecten zelf blijven staan). */
+function alignChain(d, n) {
+  try {
+    if (ex4.fxOrder(d, n).some((x, k) => x !== k)) {
+      ex4.setFxOrder(d, n, [0, 1, 2, 3]);
+      status(`${ex4.memLabel(n)}: signal order (chain) set to FX1 → FX4 as shown below (not sent yet).`, 'ok');
+    }
+  } catch (err) { status(`Order: ${err.message}`, 'err'); }
+}
+
+/** Slepen aan de kop van een effectblok; loslaten boven een ander blok verplaatst het. */
+function startDrag(e, d, n, i, card) {
+  e.preventDefault();
+  card.classList.add('dragging');
+  document.body.classList.add('dragfx');
+  let over = null;
+  const target = (ev) => document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.fxgrid.chain .fx[data-fx]');
+  const onMove = (ev) => { const t = target(ev); if (over && over !== t) over.classList.remove('over'); over = t && t !== card ? t : null; over?.classList.add('over'); };
+  const onUp = (ev) => {
+    document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp);
+    document.body.classList.remove('dragfx'); card.classList.remove('dragging'); over?.classList.remove('over');
+    const t = target(ev);
+    if (t && t !== card) moveBlock(d, n, i, +t.dataset.fx);
+  };
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+}
+
+/** Effectblok i naar plaats to (0-3); de andere schuiven op. */
+function moveBlock(d, n, from, to) {
+  if (from === to) return;
+  try { alignChain(d, n); ex4.moveFx(d, n, from, to); ex4.renumberFx(d, n); } catch (err) { status(err.message, 'err'); }
+  render();
+}
+
+// ---------- favorieten: instellingen per effecttype, bewaard in deze browser ----------
+const loadFavs = () => { try { return JSON.parse(localStorage.getItem('fxfavs')) || []; } catch { return []; } };
+const saveFavs = (f) => localStorage.setItem('fxfavs', JSON.stringify(f));
+
+function favSelect(d, n, i, m) {
+  const favs = loadFavs();
+  const type = ex4.getFx(d, n, i).type;
+  const same = favs.filter((f) => f.type === type), other = favs.filter((f) => f.type !== type);
+  const opt = (f) => el('option', { value: favs.indexOf(f) }, f.type === type ? f.name : `${f.name} (${f.typeName})`);
+  return el('select', { class: 'fav', title: 'Pick a favorite setting or save the current one',
+    onchange: (e) => {
+      const v = e.target.value;
+      e.target.value = '';
+      if (v === 'save') return saveFav(d, n, i, m);
+      if (v === 'manage') { state.favOpen = true; render(); return; }
+      const f = favs[+v];
+      if (!f) return;
+      try { ex4.applyFx(d, n, i, f); status(`${FX_LABEL[i]}: favorite “${f.name}” applied (not sent yet).`, 'ok'); }
+      catch (err) { status(err.message, 'err'); }
+      render();
+    } },
+    el('option', { value: '' }, '★'),
+    el('option', { value: 'save' }, 'Save as favorite…'),
+    same.length ? el('optgroup', { label: ex4.typeName(m, type) }, same.map(opt)) : null,
+    other.length ? el('optgroup', { label: 'Other type (type changes too)' }, other.map(opt)) : null,
+    favs.length ? el('option', { value: 'manage' }, 'Manage favorites…') : null);
+}
+
+function saveFav(d, n, i, m) {
+  let fav;
+  try { fav = ex4.captureFx(d, n, i, m); } catch (err) { status(err.message, 'err'); return; }
+  const name = (prompt(`Name for this ${fav.typeName} setting:`, '') || '').trim();
+  if (!name) return;
+  const favs = loadFavs();
+  const k = favs.findIndex((f) => f.name === name && f.type === fav.type);
+  if (k >= 0 && !confirm(`“${name}” already exists for ${fav.typeName}. Overwrite?`)) return;
+  const entry = { name, ...fav, saved: new Date().toISOString(), source: `${ex4.memLabel(n)} ${FX_LABEL[i]}` };
+  if (k >= 0) favs[k] = entry; else favs.push(entry);
+  favs.sort((a, b) => a.typeName.localeCompare(b.typeName) || a.name.localeCompare(b.name));
+  saveFavs(favs);
+  status(`Favorite “${name}” (${fav.typeName}) saved.`, 'ok');
+  render();
+}
+
+function favBar() {
+  const favs = loadFavs();
+  const exp = () => {
+    const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(favs, null, 1)], { type: 'application/json' })),
+      download: `ex4-favorites-${localStamp()}.json` });
+    a.click();
+  };
+  const imp = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const list = JSON.parse(await f.text());
+      if (!Array.isArray(list) || list.some((x) => !x.name || !Number.isInteger(x.type) || !Array.isArray(x.bytes))) throw new Error('not a favorites file');
+      const cur = loadFavs();
+      for (const x of list) { const k = cur.findIndex((c) => c.name === x.name && c.type === x.type); if (k >= 0) cur[k] = x; else cur.push(x); }
+      saveFavs(cur);
+      status(`${list.length} favorites imported.`, 'ok');
+    } catch (err) { status(`Import failed: ${err.message}`, 'err'); }
+    render();
+  };
+  return el('details', { class: 'favs', open: !!state.favOpen, ontoggle: (e) => { state.favOpen = e.target.open; } },
+    el('summary', { class: 'small' }, `Favorite effect settings (${favs.length})`),
+    el('p', { class: 'small muted' }, 'Save and pick them with ★ on each effect. Stored in this browser; export them as a backup.'),
+    favs.length ? el('ul', { class: 'small' }, favs.map((f, k) => el('li', {}, el('b', {}, f.name), ` · ${f.typeName}`,
+      f.source ? el('span', { class: 'muted' }, ` · from ${f.source}`) : null, ' ',
+      el('button', { class: 'btn small', onclick: () => {
+        const nm = (prompt('New name:', f.name) || '').trim();
+        if (nm) { favs[k].name = nm; saveFavs(favs); render(); }
+      } }, 'Rename'),
+      el('button', { class: 'btn small', onclick: () => { if (confirm(`Delete “${f.name}”?`)) { favs.splice(k, 1); saveFavs(favs); render(); } } }, 'Delete'))))
+      : null,
+    el('div', { class: 'row left' },
+      el('button', { class: 'btn small', disabled: !favs.length, onclick: exp }, 'Export…'),
+      el('label', { class: 'btn small' }, 'Import…', el('input', { type: 'file', accept: '.json', hidden: true, onchange: imp }))));
+}
+
+function fxCard(d, n, i, m) {
+  const fx = ex4.getFx(d, n, i);
+  const types = Object.entries(m.fx_types).filter(([k]) => k.startsWith('0x'))
+    .map(([k, v]) => ({ code: parseInt(k, 16), name: v.name }));
+  const order = m.fx_type_display_order.names;
+  types.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+  const specs = ex4.visibleSpecs(d, n, i, ex4.paramSpecs(m, fx.type));
+  const card = el('div', { class: 'fx' + (fx.on ? ' on' : ''), 'data-fx': i },
+    el('div', { class: 'fxhead', title: 'Drag the block (by its header) to another place',
+      onpointerdown: (e) => { if (e.button === 0 && !e.target.closest('button, select, input')) startDrag(e, d, n, i, card); } },
+      el('span', { class: 'fxlabel' }, FX_LABEL[i]),
+      el('button', {
+        class: 'toggle', 'aria-pressed': fx.on ? 'true' : 'false',
+        onclick: () => { ex4.setFxOn(d, n, i, !fx.on); render(); },
+      }, fx.on ? 'ON' : 'OFF'),
+      el('select', {
+        class: 'type', 'aria-label': `${FX_LABEL[i]} type`, title: types.find((t) => t.code === fx.type)?.name ?? '',
+        onchange: (e) => { ex4.setFxType(d, n, i, +e.target.value); render(); },
+      }, types.map((t) => el('option', { value: t.code, selected: t.code === fx.type }, t.name))),
+      favSelect(d, n, i, m), moveHandle()),
+    specs
+      ? el('div', { class: 'params' }, specs.map((s) => fxParamRow(d, n, i, s)))
+      : el('p', { class: 'small muted' }, 'The parameters of this type have not been mapped yet.'),
+  );
+  return card;
+}
+
+function fxParamRow(d, n, i, s) {
+  return paramRow(s, ex4.readRaw(d, n, i, s), (v) => ex4.writeRaw(d, n, i, s, v));
+}
+
+function paramRow(s, raw, store) {
+  const confirmed = (s.status || '').startsWith('confirmed');
+  const label = el('label', { title: s.status || '' }, s.name, confirmed ? null : el('sup', {}, '?'));
+  let control;
+  const write = (v) => {
+    try { store(v); } catch (err) { status(err.message, 'err'); }
+    render();
+  };
+
+  if (s.ui.kind === 'bool') {
+    control = el('button', { class: 'toggle small', 'aria-pressed': raw ? 'true' : 'false', onclick: () => write(raw ? 0 : 1) },
+      raw ? 'ON' : 'OFF');
+  } else if (s.ui.kind === 'list' && s.ui.readonly) {
+    const c = ex4.listChoices(s, state.mapping).find((c) => c.index === raw);
+    control = el('span', { class: 'ro', title: 'Read-only: change this on the pedal.' }, c ? c.label : `unknown (${raw})`);
+  } else if (s.ui.kind === 'list') {
+    const choices = ex4.listChoices(s, state.mapping);
+    const known = choices.some((c) => c.index === raw);
+    control = el('select', { onchange: (e) => write(+e.target.value) },
+      known ? null : el('option', { value: raw, selected: true, disabled: true }, `unknown (${raw})`),
+      choices.map((c) => el('option', { value: c.index, selected: c.index === raw }, c.label)));
+    if (s.ui.known) control.title = 'Only confirmed values can be selected.';
+  } else {
+    const disp = ex4.rawToDisplay(s, raw);
+    const inRange = disp >= s.ui.min && disp <= s.ui.max;
+    const step = s.ui.scale || 1;
+    const notes = ex4.noteChoices(s, state.mapping);
+    if (s.ui.off !== undefined) notes.unshift({ raw: s.ui.off, label: 'OFF', plain: true }); // bv. STEP RATE
+    const note = notes.find((c) => c.raw === raw);
+    const noteSel = notes.length
+      ? el('select', { class: 'notes', title: 'Number or BPM note',
+          onchange: (e) => write(e.target.value === '' ? ex4.displayToRaw(s, s.ui.max) : +e.target.value) },
+          el('option', { value: '', selected: !note }, 'number'),
+          notes.map((c) => el('option', { value: c.raw, selected: c.raw === raw }, c.plain ? c.label : `BPM ${c.label}`)))
+      : null;
+    if (note) {
+      control = el('span', { class: 'numctl' }, noteSel);
+    } else if (!inRange) {
+      control = el('span', { class: 'muted' }, `unknown value (${raw})`);
+    } else {
+      const num = el('input', { type: 'number', min: s.ui.min, max: s.ui.max, step, value: disp });
+      const range = el('input', { type: 'range', min: s.ui.min, max: s.ui.max, step, value: disp });
+      const commit = (v) => {
+        v = Math.min(s.ui.max, Math.max(s.ui.min, +v));
+        write(ex4.displayToRaw(s, v));
+      };
+      range.addEventListener('input', () => { num.value = range.value; });
+      range.addEventListener('change', () => commit(range.value));
+      num.addEventListener('change', () => commit(num.value));
+      control = el('span', { class: 'numctl' }, range, num, s.ui.unit ? el('span', { class: 'unit' }, s.ui.unit) : null, noteSel);
+    }
+  }
+  return el('div', { class: 'param' }, label, control);
+}
+
+// Beschrijving van een adres, voor de lijst met wijzigingen
+function describe(addr) {
+  const d = state.dump, m = state.mapping;
+  const n = Math.floor((addr - ex4.MEM_BASE) / ex4.MEM_SIZE) + 1;
+  if (n < 0 || n > 128) return ex4.hex(ex4.i2a(addr));
+  const rel = addr - ex4.memBase(n);
+  const U = ex4.memLabel(n);
+  if (rel < 16) return `${U} name[${rel}]`;
+  if (rel >= ex4.CHAIN_OFF && rel < ex4.CHAIN_OFF + 16) return `${U} CHAIN (order) byte ${rel - ex4.CHAIN_OFF}`;
+  for (let i = 0; i < 4; i++) {
+    if (rel === ex4.FX_HEADER[i]) return `${U} ${FX_LABEL[i]} ON/OFF`;
+    if (rel === ex4.FX_HEADER[i] + 1) return `${U} ${FX_LABEL[i]} type`;
+    const p = rel - ex4.FX_PARAMS[i];
+    if (p >= 0 && p < ex4.PARAM_LEN) {
+      const specs = ex4.paramSpecs(m, ex4.getFx(d, n, i).type) || [];
+      const s = specs.find((s) => p >= s.offset && p < s.offset + (s.ui?.nibbles || 1));
+      return `${U} ${FX_LABEL[i]} ${s ? s.name : `byte ${p}`}`;
+    }
+  }
+  for (const g of memGroups())
+    for (const s of g.specs)
+      if (rel >= s.rel && rel < s.rel + (s.ui.nibbles || 1)) return `${U} ${g.title} ${s.name}`;
+  return `${U} ${ex4.hex(ex4.i2a(rel)).slice(3)}`;
+}
+
+function renderChanges() {
+  const box = $('#changes');
+  if (!state.dump) { box.replaceChildren(); return; }
+  const ch = state.dump.changes();
+  fill(box,
+    el('h3', {}, `Changes (${ch.length})`),
+    ch.length
+      ? el('ul', {}, ch.map((c) => el('li', {},
+          el('span', {}, describe(c.addr)), el('code', {}, `${c.from} → ${c.to}`))))
+      : el('p', { class: 'small muted' }, 'Nothing changed yet compared to the pedal (or the loaded file).'),
+    ch.length ? el('button', {
+      class: 'btn small', onclick: () => {
+        if (confirm('Undo all changes?')) { for (const c of state.dump.changes()) state.dump.mem.set(c.addr, c.from); render(); }
+      },
+    }, 'Undo all') : null,
+  );
+}
+
+// ---------- bewaren ----------
+function saveSyx() {
+  const stamp = localStamp();
+  const base = state.fileName.replace(/\.syx$/i, '').replace(/^\d{8}-\d{6}_/, '');
+  const blob = new Blob([state.dump.toBytes()], { type: 'application/octet-stream' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: `${stamp}_${base}${state.dump.changes().length ? '-edited' : ''}.syx` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- MIDI ----------
+async function connectMidi() {
+  if (!navigator.requestMIDIAccess) { status('This browser does not support Web MIDI. Use Chrome or Edge.', 'err'); return; }
+  try {
+    state.midi = await navigator.requestMIDIAccess({ sysex: true });
+  } catch (err) { status(`No MIDI access: ${err.message}`, 'err'); return; }
+  const find = (map) => [...map.values()].find((p) => /ex-4/i.test(p.name));
+  state.out = find(state.midi.outputs) || null;
+  state.input = find(state.midi.inputs) || null;
+  $('#receive').disabled = !state.input;
+  $('#read').disabled = !(state.input && state.out);
+  $('#live').disabled = !(state.input && state.out);
+  $('#midi').textContent = state.out ? 'MIDI connected' : 'MIDI: no EX-4';
+  status(state.out ? `Connected: ${state.input?.name} / ${state.out.name}` : 'No EX-4 port found.', state.out ? 'ok' : 'err');
+  render();
+  if (state.out && state.input) { await readNames(); await readSrMode(); }
+}
+
+// ---------- automatisch lezen (alleen RQ1) ----------
+let reading = Promise.resolve();
+/** Leesacties na elkaar uitvoeren (één MIDI-luisteraar tegelijk). */
+const queue = (fn) => (reading = reading.then(fn, fn));
+
+/** Namen van U001–U128 lezen (128 korte leesverzoeken) en daarna de gekozen memory. */
+async function readNames() {
+  if (state.dump && state.dump.changes().length &&
+      !confirm('The loaded file has changes that were not sent. The editor will now read the pedal and those changes will be lost. Continue?')) return;
+  state.dump = new ex4.Dump(new Uint8Array()); state.raw = new Uint8Array(); state.fileName = 'pedal';
+  $('#save').disabled = false;
+  await queue(async () => {
+    try {
+      const parts = await readBlocks(ex4.nameRequests(), (k) => { if (k % 16 === 0) status(`Reading names: ${k + 1}/128…`, 'busy'); });
+      state.dump.merge(Uint8Array.from(parts.flat()));
+      status('Names read. Pick a memory and the editor reads it from the pedal.', 'ok');
+    } catch (err) { status(err.message, 'err'); }
+  });
+  render();
+  await selectMemory(state.mem && state.mem !== ex4.TEMP ? state.mem : 1);
+}
+
+/** Memory kiezen; met MIDI wordt ze eerst vers van het pedaal gelezen (tenzij er niet-verstuurde wijzigingen zijn). */
+async function selectMemory(n) {
+  state.mem = n;
+  state.view = 'memory';
+  const fresh = state.out && state.input && n !== ex4.TEMP && !memChanged(n) && !state.live;
+  render();
+  if (!fresh) return;
+  await queue(async () => {
+    try {
+      const parts = await readBlocks(ex4.memoryRequests(n, n), (k) => { if (k === 0) status(`Reading ${ex4.memLabel(n)}…`, 'busy'); });
+      state.dump.merge(Uint8Array.from(parts.flat()));
+      status(`${ex4.memLabel(n)} read from the pedal.`, 'ok');
+    } catch (err) { status(err.message, 'err'); }
+  });
+  if (state.mem === n) render();
+}
+
+function receiveDump() {
+  const parts = [];
+  let timer = null;
+  status('Listening… Start MIDI BULK DUMP on the pedal now.', 'busy');
+  $('#receive').disabled = true;
+  const finish = () => {
+    state.input.onmidimessage = null;
+    $('#receive').disabled = false;
+    const bytes = Uint8Array.from(parts.flat());
+    const stamp = localStamp();
+    if (bytes.length) {
+      state.dump = null;
+      loadBytes(bytes, `${stamp}_received.syx`);
+    } else status('Nothing received.', 'err');
+  };
+  const giveUp = setTimeout(() => { if (!parts.length) finish(); }, 300000);
+  state.input.onmidimessage = (e) => {
+    if (e.data[0] !== 0xf0) return; // alleen SysEx
+    parts.push(Array.from(e.data));
+    status(`Received: ${parts.length} messages…`, 'busy');
+    clearTimeout(timer); clearTimeout(giveUp);
+    timer = setTimeout(finish, 3000);
+  };
+}
+
+// ---------- lezen met RQ1 ----------
+const READ_TIMEOUT_MS = 1500;
+
+function readRange() {
+  const from = Math.trunc(+$('#read-from').value), to = Math.trunc(+$('#read-to').value);
+  return { from, to };
+}
+
+function fillReadBody() {
+  const { from, to } = readRange();
+  let reqs;
+  try { reqs = ex4.memoryRequests(from, to); } catch (err) {
+    fill($('#read-body'), el('p', { class: 'err' }, err.message));
+    $('#readdlg button[value=ok]').disabled = true;
+    return null;
+  }
+  $('#readdlg button[value=ok]').disabled = false;
+  const U = ex4.memLabel;
+  fill($('#read-body'),
+    el('p', {}, el('b', {}, `${reqs.length} read requests (RQ1)`), ` for ${U(from)}–${U(to)}, 30 per memory, `,
+      `one at a time: the next one only after the reply (no reply within ${READ_TIMEOUT_MS / 1000} s → stop).`),
+    el('p', { class: 'small' }, 'This only reads. Nothing is written to the pedal and no memory changes. ',
+      'The result becomes a new dump in the editor; keep it afterwards with “Save as .syx”.'),
+    el('p', { class: 'small' }, 'First and last request:'),
+    el('code', { class: 'hex' }, ex4.hex(reqs[0].msg).toUpperCase()),
+    el('code', { class: 'hex' }, ex4.hex(reqs.at(-1).msg).toUpperCase()),
+  );
+  return reqs;
+}
+
+function confirmRead() {
+  if (state.dump && state.dump.changes().length &&
+      !confirm('There are unsaved changes. After reading, the new dump replaces them. Continue anyway?')) return;
+  fillReadBody();
+  const dlg = $('#readdlg');
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener('close', () => {
+    if (dlg.returnValue !== 'ok') { status('Reading cancelled. Nothing was sent.'); return; }
+    const { from, to } = readRange();
+    readMemories(ex4.memoryRequests(from, to), from, to); // exact de lijst uit het venster
+  }, { once: true });
+}
+
+/** Eén RQ1 sturen en wachten op de DT1 met hetzelfde adres. */
+function request(r) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => { state.input.onmidimessage = null; reject(new Error('no reply')); }, READ_TIMEOUT_MS);
+    state.input.onmidimessage = (e) => {
+      const m = e.data;
+      if (m[0] !== 0xf0 || m[6] !== ex4.DT1 || ex4.a2i(Array.from(m.subarray(7, 11))) !== r.addr) return;
+      clearTimeout(t);
+      state.input.onmidimessage = null;
+      resolve(Array.from(m));
+    };
+    state.out.send(r.msg);
+  });
+}
+
+/** Verzoeken één voor één; gooit bij het eerste uitblijvende antwoord. Geeft de ontvangen DT1-berichten terug. */
+async function readBlocks(reqs, progress) {
+  const parts = [];
+  for (let k = 0; k < reqs.length; k++) {
+    progress?.(k, reqs[k]);
+    try { parts.push(await request(reqs[k])); } catch (err) {
+      throw new Error(`stopped at ${ex4.memLabel(reqs[k].n)}, address ${ex4.hex(ex4.i2a(reqs[k].addr))}: ${err.message}; ` +
+        `${k} of ${reqs.length} requests answered. Nothing was written.`);
+    }
+  }
+  return parts;
+}
+
+async function readMemories(reqs, from, to) {
+  const U = ex4.memLabel;
+  let parts;
+  $('#read').disabled = $('#receive').disabled = true;
+  try {
+    try {
+      parts = await readBlocks(reqs, (k, r) => { if (k % 30 === 0) status(`Reading: ${U(r.n)} (${r.n - from + 1}/${to - from + 1})…`, 'busy'); });
+    } catch (err) { status(err.message, 'err'); return; }
+    const bytes = Uint8Array.from(parts.flat());
+    if (state.dump) { state.dump.merge(bytes); status(`${U(from)}–${U(to)} read.`, 'ok'); render(); }
+    else loadBytes(bytes, `${localStamp()}_read-${U(from).toLowerCase()}-${U(to).toLowerCase()}.syx`);
+  } finally {
+    $('#read').disabled = $('#receive').disabled = !(state.input && state.out);
+    render();
+  }
+}
+
+// ---------- live: wijzigingen meteen naar de tijdelijke klank ----------
+async function toggleLive() {
+  if (state.live) { state.live = false; updateLiveButton(); status(`Live off. ${state.liveCount} messages sent to the temporary sound.`); render(); return; }
+  if (state.dump && state.dump.changes().length &&
+      !confirm('There are unsaved changes. Live loads the temporary sound and resets the list of changes. Continue anyway?')) return;
+  const reqs = ex4.tempRequests();
+  fill($('#live-body'),
+    el('p', {}, 'First the editor reads the temporary sound (the memory the pedal is playing now) with ',
+      el('b', {}, `${reqs.length} read requests`), '. First:'),
+    el('code', { class: 'hex' }, ex4.hex(reqs[0].msg).toUpperCase()),
+    el('p', {}, 'After that, every change in “TEMP” immediately sends a small DT1 message (max. 16 bytes) to ',
+      el('b', {}, 'only 30 00 00 00 … 30 03 7F 7F'), '. For example, a parameter set to 33:'),
+    el('code', { class: 'hex' }, ex4.hex(ex4.buildDT1(ex4.memBase(0) + ex4.FX_PARAMS[0] + 1, [33])).toUpperCase()),
+    el('p', { class: 'small' }, 'Your stored memories do not change; use WRITE on the pedal for that. ',
+      'Every message sent is shown in the status line. Changes to other memories are not sent in live mode. ',
+      'The same button turns Live off.'),
+    el('p', {}, el('label', {}, 'The pedal is now on memory U',
+      el('input', { type: 'number', id: 'live-from', min: 1, max: 128, value: state.liveFrom ?? 1 })),
+      el('span', { class: 'small muted' }, ' (default for “Store in memory…”)')));
+  const dlg = $('#livedlg');
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener('close', async () => {
+    if (dlg.returnValue !== 'ok') { status('Live cancelled. Nothing was sent.'); return; }
+    const from = +$('#live-from').value;
+    state.liveFrom = from >= 1 && from <= 128 ? from : 1;
+    let parts;
+    try { parts = await readBlocks(reqs, (k) => status(`Reading the temporary sound: ${k + 1}/${reqs.length}…`, 'busy')); }
+    catch (err) { status(err.message, 'err'); return; }
+    // bestaande dump (zonder oude TEMP) + verse TEMP
+    const keep = state.dump ? state.dump.messages((a) => a >= ex4.memBase(1)).flat() : [];
+    const bytes = Uint8Array.from([...parts.flat(), ...keep]);
+    state.dump = null;
+    loadBytes(bytes, state.fileName ? `${state.fileName} + TEMP` : `${localStamp()}_temp.syx`);
+    state.mem = ex4.TEMP;
+    state.liveSent = new Map([...state.dump.mem].filter(([a]) => a < ex4.memBase(1)));
+    state.live = true; state.liveCount = 0;
+    updateLiveButton();
+    status('Live on: changes in TEMP go straight to the pedal.', 'ok');
+    render();
+  }, { once: true });
+}
+
+function updateLiveButton() {
+  const b = $('#live');
+  b.textContent = state.live ? 'Live: ON' : 'Live…';
+  b.classList.toggle('liveon', state.live);
+  $('#store').hidden = !state.live;
+}
+
+// ---------- bewaar tijdelijke klank in een memory ----------
+function fillStoreBody() {
+  const d = state.dump, n = +$('#store-to').value;
+  const ok = Number.isInteger(n) && n >= 1 && n <= 128;
+  const dlg = $('#storedlg');
+  dlg.querySelector('button[value=ok]').disabled = !ok;
+  if (!ok) { fill($('#store-body'), el('p', { class: 'err' }, 'Pick a memory from 1 to 128.')); return; }
+  const msgs = ex4.storeMessages(d, n);
+  const U = ex4.memLabel(n);
+  const old = d.has(ex4.memBase(n)) ? ex4.getName(d, n).trimEnd() : null;
+  fill($('#store-body'),
+    el('p', {}, el('b', {}, `${msgs.length} DT1 messages`), ' to ', el('b', {}, U), ` via ${state.out.name}, ${SEND_PAUSE_MS} ms pause per message.`),
+    el('p', {}, `New content: the temporary sound “${ex4.getName(d, ex4.TEMP).trimEnd()}”.`),
+    el('p', { class: n === state.liveFrom ? 'small' : 'err' },
+      old != null ? `This overwrites ${U} (“${old}”) immediately.` : `This overwrites ${U} immediately (its content is not loaded in the editor).`,
+      n === state.liveFrom ? ' That is the memory the pedal was on.' : ` Note: the pedal was on ${ex4.memLabel(state.liveFrom)}.`),
+    el('p', { class: 'small' }, reloadText(n)),
+    el('details', {}, el('summary', {}, 'First and last message (hex)'),
+      el('code', { class: 'hex' }, ex4.hex(msgs[0].msg).toUpperCase()), el('br'),
+      el('code', { class: 'hex' }, ex4.hex(msgs.at(-1).msg).toUpperCase())));
+}
+
+function confirmStore() {
+  if (!state.live || !state.out) return;
+  $('#store-to').value = state.liveFrom ?? 1;
+  try { fillStoreBody(); } catch (err) { status(err.message, 'err'); return; }
+  const dlg = $('#storedlg');
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener('close', async () => {
+    if (dlg.returnValue !== 'ok') { status('Storing cancelled. Nothing was sent.'); return; }
+    const n = +$('#store-to').value;
+    let msgs;
+    try { msgs = ex4.storeMessages(state.dump, n); } catch (err) { status(err.message, 'err'); return; }
+    await sendMessages(msgs.map((m) => m.msg), ex4.memLabel(n));
+    // editor bijwerken: die memory = TEMP, en geldt niet meer als wijziging
+    const d = state.dump;
+    for (const m of msgs) m.data.forEach((b, k) => {
+      if (d.has(m.addr + k)) { d.mem.set(m.addr + k, b); d.orig.set(m.addr + k, b); }
+    });
+    render();
+    await reloadMemory(n);
+  }, { once: true });
+}
+
+function liveSend() {
+  if (!state.out || !state.dump) return;
+  let msgs;
+  try { msgs = ex4.liveMessages(state.dump, state.liveSent); } catch (err) { status(`Live refused: ${err.message}`, 'err'); return; }
+  for (const m of msgs) {
+    state.out.send(m.msg);
+    m.data.forEach((v, k) => state.liveSent.set(m.addr + k, v));
+    state.liveCount++;
+  }
+  if (msgs.length) status(`Live → ${msgs.map((m) => `${describe(m.addr)} = ${m.data.length > 1 ? m.data.length + ' bytes' : m.data[0]}`).join(', ')}`, 'ok');
+}
+
+function confirmSend() {
+  const d = state.dump, n = state.mem;
+  render();
+  const lo = ex4.memBase(n), hi = lo + ex4.MEM_SIZE;
+  const inMem = (a, len) => a >= lo && a + len <= hi;
+  const msgs = d.messages(inMem);
+  const ch = d.changes().filter((c) => c.addr >= lo && c.addr < hi);
+  const U = ex4.memLabel(n);
+  fill($('#confirm-body'),
+    el('p', {}, el('b', {}, `${msgs.length} DT1 messages`), ` to `, el('b', {}, U),
+      ` (“${ex4.getName(d, n).trimEnd()}”) via ${state.out.name}, ${SEND_PAUSE_MS} ms pause per message.`),
+    el('p', { class: 'small' }, 'This immediately overwrites the stored memory on the pedal (no WRITE needed). Use at your own risk: make a backup first. ',
+      'Only addresses inside this memory are sent.'),
+    el('p', { class: 'small' }, reloadText(n)),
+    el('p', {}, ch.length ? `Changed compared to the pedal (${ch.length}):` : 'No changes: the memory is sent again as it is.'),
+    ch.length ? el('ul', { class: 'small' }, ch.map((c) => el('li', {}, `${describe(c.addr)}: ${c.from} → ${c.to}`))) : null,
+    el('details', {}, el('summary', {}, 'First message (hex)'), el('code', { class: 'hex' }, ex4.hex(msgs[0]))),
+  );
+  const dlg = $('#confirm');
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener('close', async () => {
+    if (dlg.returnValue !== 'ok') { status('Sending cancelled. Nothing was sent.'); return; }
+    await sendMessages(msgs, U);
+    for (const a of d.mem.keys()) if (a >= lo && a < hi) d.orig.set(a, d.mem.get(a)); // verstuurd = niet meer gewijzigd
+    await reloadMemory(n);
+    render();
+  }, { once: true });
+}
+
+/** Na schrijven naar memory n: 1,5 s wachten, even een andere memory kiezen en n opnieuw, zodat de EX-4 de nieuwe inhoud gebruikt. */
+const reloadPcs = (n) => { const ch = state.ex4ch - 1; const other = n === 1 ? 2 : n - 1; return [[0xC0 | ch, other - 1], [0xC0 | ch, n - 1]]; };
+const reloadText = (n) => `Then the editor selects ${ex4.memLabel(n === 1 ? 2 : n - 1)} and ${ex4.memLabel(n)} again (Program Change on channel ${state.ex4ch}, set under More: ` +
+  reloadPcs(n).map((m) => ex4.hex(m).toUpperCase()).join(', ') + '), so the pedal uses the new content right away.';
+async function reloadMemory(n) {
+  for (const m of reloadPcs(n)) { await new Promise((r) => setTimeout(r, 1500)); state.out.send(m); }
+  status(`${ex4.memLabel(n)} sent and reloaded on the pedal.`, 'ok');
+}
+
+async function sendMessages(msgs, U) {
+  for (let i = 0; i < msgs.length; i++) {
+    state.out.send(msgs[i]);
+    status(`Sending to ${U}: ${i + 1}/${msgs.length}`, 'busy');
+    await new Promise((r) => setTimeout(r, SEND_PAUSE_MS));
+  }
+  status(`${msgs.length} messages sent to ${U}.`, 'ok');
+}
+
+init().catch((err) => status(`Start-up failed: ${err.message}`, 'err'));
+
+</script>
+</body>
+</html>

@@ -37,6 +37,12 @@ See **help.html** (the Help button in the editor) for a short how-to.
 `confirmed` (checked on the pedal), `assumed` or `unknown`. Values that are not confirmed are marked
 with a ? in the editor. Corrections and additions are welcome.
 
+## Offline use
+
+Click **⬇ Offline** in the editor to download `ex4-editor-offline.html`: the whole editor in one file. Open it with a
+double-click in Chrome or Edge on Windows or Mac; it needs no internet and no installation. The source code is here
+under the MIT license, so the editor stays usable and can be continued by anyone, whatever happens to this page.
+
 ## Support
 The editor is free. If it saves you time, you can support it with a small donation:
 **[ex4.graffictraffic.be](https://ex4.graffictraffic.be)** (secure payment via Mollie).

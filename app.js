@@ -14,10 +14,11 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 
-const state = { mapping: null, dump: null, raw: null, fileName: '', mem: 1, midi: null, out: null, input: null,
+const state = { srMode: null, mapping: null, dump: null, raw: null, fileName: '', mem: 1, midi: null, out: null, input: null,
   live: false, liveSent: null, liveCount: 0, view: 'memory',
   ex4ch: +(localStorage.getItem('ex4ch') || 1) };
 const SEND_PAUSE_MS = 50;
+const VERSIE = '11 Dec 2026'; // zichtbaar in de kop: oude pagina = niet herladen
 const FX_LABEL = ['FX1', 'FX2', 'FX3', 'FX4'];
 
 function status(msg, kind = '') {
@@ -36,6 +37,7 @@ function localStamp(d = new Date()) {
 let EMPTY_HTML = null; // vaste starttekst uit index.html
 async function init() {
   EMPTY_HTML = $('#editor').innerHTML;
+  $('#versie').textContent = VERSIE;
   state.mapping = await (await fetch('mapping.json')).json();
   $('#file').addEventListener('change', async (e) => {
     const f = e.target.files[0];
@@ -117,6 +119,7 @@ function renderEditor() {
       el('span', { class: 'muted' }, state.out ? 'Reading from the pedal…' : 'Not read yet. Connect MIDI to read this memory.')));
     return;
   }
+  alignChain(d, n);
   const canSend = !!state.out && n !== ex4.TEMP;
   fill(sec,
     el('div', { class: 'memhead' },
@@ -129,15 +132,142 @@ function renderEditor() {
       el('span', { class: 'grow' }),
       n === ex4.TEMP ? null : el('button', { id: 'send', class: 'btn warn', disabled: !canSend, onclick: confirmSend,
         title: canSend ? '' : 'Connect MIDI first' }, 'Send to EX-4…')),
-    el('div', { class: 'fxgrid chain' }, [0, 1, 2, 3].map((i) => fxCard(d, n, i, m))),
+    chainRow(d, n, m),
+    favBar(),
     el('h2', { class: 'section' }, 'Memory settings'),
-    el('p', { class: 'small muted' }, 'STRUCTURE and the PLACE fields are read-only: when they change, the pedal rearranges ',
-      'the CHAIN itself. Change them on the pedal. For ASSIGN, PREF lives in the SYSTEM area: if it is set to SYSTEM, ',
-      'the pedal uses the ASSIGN values from SYSTEM, not these.'),
-    el('div', { class: 'fxgrid' }, memGroups().map((g) => el('div', { class: 'fx group' },
-      el('div', { class: 'fxhead' }, el('span', { class: 'fxlabel' }, g.title)),
-      el('div', { class: 'params' }, g.specs.map((s) => fieldRow(d, n, s, g.specs)))))),
+    el('p', { class: 'small muted' }, 'Change the order of the effects by dragging the blocks above. ',
+      'For ASSIGN, PREF lives in the SYSTEM area: if it is set to SYSTEM, the pedal uses the ASSIGN values from SYSTEM, not these.'),
+    el('div', { class: 'fxgrid' }, memGroups().filter((g) => !(g.title === 'S/R' && srOn(d, n))).map((g) => el('div', { class: 'fx group' },
+      el('div', { class: 'fxhead' }, el('span', { class: 'fxlabel' }, g.title === 'S/R' ? 'SEND/RETURN (effects loop)' : g.title)),
+      el('div', { class: 'params' }, g.specs.map((s) => fieldRow(d, n, s, g.specs)), g.title === 'S/R' ? srExtra(d, n) : null)))),
   );
+}
+
+/** Sleepicoon (vier pijlen) rechtsboven in een blok; slepen aan dit icoon of aan de kop verplaatst het blok. */
+const MOVE_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3' +
+  'M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg>';
+function moveHandle() {
+  const h = el('span', { class: 'movehandle', title: 'Drag to move the block' });
+  h.innerHTML = MOVE_SVG;
+  return h;
+}
+
+// ---------- SEND/RETURN als blok in de effectrij ----------
+const srGroup = () => memGroups().find((g) => g.title === 'S/R');
+const srSpec = (name) => srGroup()?.specs.find((x) => x.name === name);
+const srOn = (d, n) => { const sw = srSpec('SW'); return !!(sw && ex4.readField(d, n, sw)); };
+
+/** FX1-FX4 in volgorde; staat S/R aan, dan zit het S/R-blok ertussen op zijn plaats in de chain. */
+function chainRow(d, n, m) {
+  const cards = [0, 1, 2, 3].map((i) => fxCard(d, n, i, m));
+  let place = null;
+  if (srOn(d, n)) { try { place = ex4.srPlace(d, n); } catch { /* CHAIN onleesbaar */ } }
+  if (place != null) cards.splice(place, 0, srCard(d, n, place));
+  const cols = cards.map((c) => (c.dataset.sr != null ? 'minmax(0, .85fr)' : 'minmax(0, 1fr)')).join(' ');
+  return el('div', { class: 'fxgrid chain' + (place != null ? ' withsr' : ''), style: place != null ? `--cols: ${cols}` : '' }, cards);
+}
+
+function srCard(d, n, place) {
+  const sw = srSpec('SW');
+  const card = el('div', { class: 'fx on sr', 'data-sr': place },
+    el('div', { class: 'fxhead', title: 'Drag the block (by its header) to another place between the effects',
+      onpointerdown: (e) => { if (e.button === 0 && !e.target.closest('button, select, input')) startDragSr(e, d, n, card); } },
+      el('span', { class: 'fxlabel' }, 'S/R'),
+      el('button', { class: 'toggle', 'aria-pressed': 'true', title: 'Turn the effects loop off',
+        onclick: () => { ex4.writeField(d, n, sw, 0); render(); } }, 'ON'),
+      el('span', { class: 'small muted' }, 'effects loop'), moveHandle()),
+    el('div', { class: 'params' }, srGroup().specs.filter((x) => x.name !== 'SW').map((x) => fieldRow(d, n, x, srGroup().specs))),
+    srModeRow(),
+  );
+  return card;
+}
+
+/** S/R-blok slepen: loslaten op de linkerhelft van een effect = ervoor, rechterhelft = erna. */
+function startDragSr(e, d, n, card) {
+  e.preventDefault();
+  card.classList.add('dragging');
+  document.body.classList.add('dragfx');
+  let over = null;
+  const target = (ev) => document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.fxgrid.chain .fx[data-fx]');
+  const side = (t, ev) => { const r = t.getBoundingClientRect(); return ev.clientX < r.left + r.width / 2 ? 'before' : 'after'; };
+  const mark = (t, ev) => {
+    over?.classList.remove('over', 'before', 'after');
+    over = t || null;
+    over?.classList.add('over', side(over, ev));
+  };
+  const onMove = (ev) => mark(target(ev), ev);
+  const onUp = (ev) => {
+    document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp);
+    document.body.classList.remove('dragfx'); card.classList.remove('dragging');
+    const t = target(ev);
+    over?.classList.remove('over', 'before', 'after');
+    if (!t) return;
+    const pos = [...t.parentNode.querySelectorAll('.fx[data-fx]')].indexOf(t); // plaats van dat effect in de rij (0-3)
+    try { ex4.setSrPlace(d, n, side(t, ev) === 'before' ? pos : pos + 1); } catch (err) { status(err.message, 'err'); }
+    render();
+  };
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+}
+
+// ---------- S/R MODE op het pedaal (SYSTEM, geldt voor alle memories) ----------
+async function readSrMode() {
+  if (!state.out || !state.input) return;
+  try {
+    const m = await queue(() => request(ex4.srModeRequest()));
+    state.srMode = m[11];
+  } catch (err) { state.srMode = null; status(`Reading S/R MODE: ${err.message}`, 'err'); }
+  render();
+}
+
+/** Schakelaar STEREO I/O | SEND/RETURN; omzetten vraagt eerst bevestiging. */
+function srModeRow() {
+  const cur = state.srMode;
+  const btn = (v) => el('button', { class: 'btn small' + (cur === v ? ' primary' : ''), 'aria-pressed': cur === v ? 'true' : 'false',
+    disabled: !state.out || cur == null || cur === v, onclick: () => confirmSrMode(v) }, ex4.SR_MODES[v]);
+  return el('div', { class: 'srmode' },
+    el('div', { class: 'small' }, el('b', {}, 'S/R MODE on the pedal'), ' (for all memories)'),
+    el('div', { class: 'srbtns' }, btn(0), btn(1)),
+    cur == null ? el('p', { class: 'small muted' }, state.out ? 'Not read yet.' : 'Connect MIDI to read the setting.')
+      : cur === 0 ? el('p', { class: 'small warntext' }, 'Set to STEREO I/O: the effects loop does nothing now.') : null);
+}
+
+function confirmSrMode(v) {
+  const msg = ex4.srModeMessage(v);
+  fill($('#confirm-body'),
+    el('p', {}, 'Set S/R MODE on the pedal to ', el('b', {}, ex4.SR_MODES[v]), ' (MENU → HARDWARE SETTING).'),
+    el('p', { class: 'small' }, 'This is a system setting: it applies at once to ', el('b', {}, 'all memories'), '. ',
+      v === 1 ? 'INPUT R becomes the return and OUTPUT R the send; there is no stereo then.' : 'INPUT R and OUTPUT R become normal stereo jacks again.'),
+    el('p', { class: 'small warntext' }, 'First unplug the cables from INPUT R and OUTPUT R and reconnect them correctly afterwards, or a feedback loop can occur (manual).'),
+    el('p', { class: 'small' }, 'One message to ', state.out.name, ', then the editor reads the setting back:'),
+    el('code', { class: 'hex' }, ex4.hex(msg).toUpperCase()),
+  );
+  const dlg = $('#confirm'), h = dlg.querySelector('h2'), titel = h.textContent;
+  h.textContent = 'Change S/R MODE on the pedal?';
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener('close', async () => {
+    h.textContent = titel;
+    if (dlg.returnValue !== 'ok') { status('S/R MODE: cancelled. Nothing was sent.'); return; }
+    state.out.send(msg);
+    await new Promise((r) => setTimeout(r, 400));
+    await readSrMode();
+    status(state.srMode === v ? `S/R MODE is now ${ex4.SR_MODES[v]}.` : 'S/R MODE: the pedal did not take the change.',
+      state.srMode === v ? 'ok' : 'err');
+  }, { once: true });
+}
+
+/** SEND/RETURN: plaats in de chain (na welk effect) en uitleg. */
+const SR_PLACE = { name: 'PLACE', values: ['before FX1', 'after FX1', 'after FX2', 'after FX3', 'after FX4'], ui: { kind: 'list', values: 'self' },
+  status: 'confirmed: S/R = block 8 in the CHAIN (2026-12-11)' };
+function srExtra(d, n) {
+  let place = null;
+  try { place = ex4.srPlace(d, n); } catch { /* CHAIN onleesbaar: geen keuze tonen */ }
+  return [
+    place == null ? null : paramRow(SR_PLACE, place, (v) => { ex4.setSrPlace(d, n, v); render(); }),
+    srModeRow(),
+  ];
 }
 
 let groupsCache = null;
@@ -156,6 +286,124 @@ function fieldRow(d, n, s, siblings) {
   return paramRow(s, ex4.readField(d, n, s), (v) => ex4.writeField(d, n, s, v));
 }
 
+// ---------- volgorde: FX1-FX4 = volgorde in de CHAIN ----------
+/** De editor is de baas: FX1-FX4 zoals getoond (= weergave op het pedaal) is ook de klankvolgorde. Wijkt de CHAIN
+ *  op het pedaal daarvan af, dan wordt de CHAIN gelijkgezet aan FX1 → FX2 → FX3 → FX4 (de effecten zelf blijven staan). */
+function alignChain(d, n) {
+  try {
+    if (ex4.fxOrder(d, n).some((x, k) => x !== k)) {
+      ex4.setFxOrder(d, n, [0, 1, 2, 3]);
+      status(`${ex4.memLabel(n)}: signal order (chain) set to FX1 → FX4 as shown below (not sent yet).`, 'ok');
+    }
+  } catch (err) { status(`Order: ${err.message}`, 'err'); }
+}
+
+/** Slepen aan de kop van een effectblok; loslaten boven een ander blok verplaatst het. */
+function startDrag(e, d, n, i, card) {
+  e.preventDefault();
+  card.classList.add('dragging');
+  document.body.classList.add('dragfx');
+  let over = null;
+  const target = (ev) => document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.fxgrid.chain .fx[data-fx]');
+  const onMove = (ev) => { const t = target(ev); if (over && over !== t) over.classList.remove('over'); over = t && t !== card ? t : null; over?.classList.add('over'); };
+  const onUp = (ev) => {
+    document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp);
+    document.body.classList.remove('dragfx'); card.classList.remove('dragging'); over?.classList.remove('over');
+    const t = target(ev);
+    if (t && t !== card) moveBlock(d, n, i, +t.dataset.fx);
+  };
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+}
+
+/** Effectblok i naar plaats to (0-3); de andere schuiven op. */
+function moveBlock(d, n, from, to) {
+  if (from === to) return;
+  try { alignChain(d, n); ex4.moveFx(d, n, from, to); ex4.renumberFx(d, n); } catch (err) { status(err.message, 'err'); }
+  render();
+}
+
+// ---------- favorieten: instellingen per effecttype, bewaard in deze browser ----------
+const loadFavs = () => { try { return JSON.parse(localStorage.getItem('fxfavs')) || []; } catch { return []; } };
+const saveFavs = (f) => localStorage.setItem('fxfavs', JSON.stringify(f));
+
+function favSelect(d, n, i, m) {
+  const favs = loadFavs();
+  const type = ex4.getFx(d, n, i).type;
+  const same = favs.filter((f) => f.type === type), other = favs.filter((f) => f.type !== type);
+  const opt = (f) => el('option', { value: favs.indexOf(f) }, f.type === type ? f.name : `${f.name} (${f.typeName})`);
+  return el('select', { class: 'fav', title: 'Pick a favorite setting or save the current one',
+    onchange: (e) => {
+      const v = e.target.value;
+      e.target.value = '';
+      if (v === 'save') return saveFav(d, n, i, m);
+      if (v === 'manage') { state.favOpen = true; render(); return; }
+      const f = favs[+v];
+      if (!f) return;
+      try { ex4.applyFx(d, n, i, f); status(`${FX_LABEL[i]}: favorite “${f.name}” applied (not sent yet).`, 'ok'); }
+      catch (err) { status(err.message, 'err'); }
+      render();
+    } },
+    el('option', { value: '' }, '★'),
+    el('option', { value: 'save' }, 'Save as favorite…'),
+    same.length ? el('optgroup', { label: ex4.typeName(m, type) }, same.map(opt)) : null,
+    other.length ? el('optgroup', { label: 'Other type (type changes too)' }, other.map(opt)) : null,
+    favs.length ? el('option', { value: 'manage' }, 'Manage favorites…') : null);
+}
+
+function saveFav(d, n, i, m) {
+  let fav;
+  try { fav = ex4.captureFx(d, n, i, m); } catch (err) { status(err.message, 'err'); return; }
+  const name = (prompt(`Name for this ${fav.typeName} setting:`, '') || '').trim();
+  if (!name) return;
+  const favs = loadFavs();
+  const k = favs.findIndex((f) => f.name === name && f.type === fav.type);
+  if (k >= 0 && !confirm(`“${name}” already exists for ${fav.typeName}. Overwrite?`)) return;
+  const entry = { name, ...fav, saved: new Date().toISOString(), source: `${ex4.memLabel(n)} ${FX_LABEL[i]}` };
+  if (k >= 0) favs[k] = entry; else favs.push(entry);
+  favs.sort((a, b) => a.typeName.localeCompare(b.typeName) || a.name.localeCompare(b.name));
+  saveFavs(favs);
+  status(`Favorite “${name}” (${fav.typeName}) saved.`, 'ok');
+  render();
+}
+
+function favBar() {
+  const favs = loadFavs();
+  const exp = () => {
+    const a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(favs, null, 1)], { type: 'application/json' })),
+      download: `ex4-favorites-${localStamp()}.json` });
+    a.click();
+  };
+  const imp = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const list = JSON.parse(await f.text());
+      if (!Array.isArray(list) || list.some((x) => !x.name || !Number.isInteger(x.type) || !Array.isArray(x.bytes))) throw new Error('not a favorites file');
+      const cur = loadFavs();
+      for (const x of list) { const k = cur.findIndex((c) => c.name === x.name && c.type === x.type); if (k >= 0) cur[k] = x; else cur.push(x); }
+      saveFavs(cur);
+      status(`${list.length} favorites imported.`, 'ok');
+    } catch (err) { status(`Import failed: ${err.message}`, 'err'); }
+    render();
+  };
+  return el('details', { class: 'favs', open: !!state.favOpen, ontoggle: (e) => { state.favOpen = e.target.open; } },
+    el('summary', { class: 'small' }, `Favorite effect settings (${favs.length})`),
+    el('p', { class: 'small muted' }, 'Save and pick them with ★ on each effect. Stored in this browser; export them as a backup.'),
+    favs.length ? el('ul', { class: 'small' }, favs.map((f, k) => el('li', {}, el('b', {}, f.name), ` · ${f.typeName}`,
+      f.source ? el('span', { class: 'muted' }, ` · from ${f.source}`) : null, ' ',
+      el('button', { class: 'btn small', onclick: () => {
+        const nm = (prompt('New name:', f.name) || '').trim();
+        if (nm) { favs[k].name = nm; saveFavs(favs); render(); }
+      } }, 'Rename'),
+      el('button', { class: 'btn small', onclick: () => { if (confirm(`Delete “${f.name}”?`)) { favs.splice(k, 1); saveFavs(favs); render(); } } }, 'Delete'))))
+      : null,
+    el('div', { class: 'row left' },
+      el('button', { class: 'btn small', disabled: !favs.length, onclick: exp }, 'Export…'),
+      el('label', { class: 'btn small' }, 'Import…', el('input', { type: 'file', accept: '.json', hidden: true, onchange: imp }))));
+}
+
 function fxCard(d, n, i, m) {
   const fx = ex4.getFx(d, n, i);
   const types = Object.entries(m.fx_types).filter(([k]) => k.startsWith('0x'))
@@ -163,21 +411,24 @@ function fxCard(d, n, i, m) {
   const order = m.fx_type_display_order.names;
   types.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
   const specs = ex4.visibleSpecs(d, n, i, ex4.paramSpecs(m, fx.type));
-  return el('div', { class: 'fx' + (fx.on ? ' on' : '') },
-    el('div', { class: 'fxhead' },
+  const card = el('div', { class: 'fx' + (fx.on ? ' on' : ''), 'data-fx': i },
+    el('div', { class: 'fxhead', title: 'Drag the block (by its header) to another place',
+      onpointerdown: (e) => { if (e.button === 0 && !e.target.closest('button, select, input')) startDrag(e, d, n, i, card); } },
       el('span', { class: 'fxlabel' }, FX_LABEL[i]),
       el('button', {
         class: 'toggle', 'aria-pressed': fx.on ? 'true' : 'false',
         onclick: () => { ex4.setFxOn(d, n, i, !fx.on); render(); },
       }, fx.on ? 'ON' : 'OFF'),
       el('select', {
-        class: 'type', 'aria-label': `${FX_LABEL[i]} type`,
+        class: 'type', 'aria-label': `${FX_LABEL[i]} type`, title: types.find((t) => t.code === fx.type)?.name ?? '',
         onchange: (e) => { ex4.setFxType(d, n, i, +e.target.value); render(); },
-      }, types.map((t) => el('option', { value: t.code, selected: t.code === fx.type }, t.name)))),
+      }, types.map((t) => el('option', { value: t.code, selected: t.code === fx.type }, t.name))),
+      favSelect(d, n, i, m), moveHandle()),
     specs
       ? el('div', { class: 'params' }, specs.map((s) => fxParamRow(d, n, i, s)))
       : el('p', { class: 'small muted' }, 'The parameters of this type have not been mapped yet.'),
   );
+  return card;
 }
 
 function fxParamRow(d, n, i, s) {
@@ -247,6 +498,7 @@ function describe(addr) {
   const rel = addr - ex4.memBase(n);
   const U = ex4.memLabel(n);
   if (rel < 16) return `${U} name[${rel}]`;
+  if (rel >= ex4.CHAIN_OFF && rel < ex4.CHAIN_OFF + 16) return `${U} CHAIN (order) byte ${rel - ex4.CHAIN_OFF}`;
   for (let i = 0; i < 4; i++) {
     if (rel === ex4.FX_HEADER[i]) return `${U} ${FX_LABEL[i]} ON/OFF`;
     if (rel === ex4.FX_HEADER[i] + 1) return `${U} ${FX_LABEL[i]} type`;
@@ -306,7 +558,7 @@ async function connectMidi() {
   $('#midi').textContent = state.out ? 'MIDI connected' : 'MIDI: no EX-4';
   status(state.out ? `Connected: ${state.input?.name} / ${state.out.name}` : 'No EX-4 port found.', state.out ? 'ok' : 'err');
   render();
-  if (state.out && state.input) await readNames();
+  if (state.out && state.input) { await readNames(); await readSrMode(); }
 }
 
 // ---------- automatisch lezen (alleen RQ1) ----------
