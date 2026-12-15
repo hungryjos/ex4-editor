@@ -10,6 +10,33 @@ A browser-based editor for the BOSS EX-4, using Web MIDI. Nothing to install.
 > the pedal's SysEx data; parts of it are still guesswork. Always make a backup first. The authors accept
 > no liability for lost settings, damage or any other consequence (see LICENSE).
 
+## Big update – 15 December 2026
+
+This is a **major update** compared to the previous version (11 December 2026). Much of the editor was rebuilt, and
+it can now also change **SYSTEM settings** (which apply to the whole pedal) and **move memories** on the pedal.
+
+> ⚠️ **Make a full backup before you use this version**: More → Read range from the pedal (U001–U128), then
+> Save as .syx, and on the SYSTEM page save a SYSTEM backup as well. New features always carry more risk.
+> Using the editor is entirely **at your own risk**.
+
+What changed since the previous version:
+- **New chain view**: a row of blocks in the color of each effect type, each with an on/off switch. Drag a block by
+  its grip to change the order; the selected block opens large below the row.
+- **STRUCTURE** (SERIAL1, SERIAL2, PARALLEL1–3) can be set. The chain shows the A and B branches, and blocks can be
+  dragged between them. NS1, NS2 and FV move with the effect they belong to.
+- **Mixer in the chain**: A and B LEVEL blocks, and A/B BALANCE as a vertical slider that snaps to 50:50
+  (double-click resets it). SPREAD is hidden when S/R MODE is SEND/RETURN.
+- **MASTER block** next to the chain opens the MASTER settings.
+- **SYSTEM page is editable**: INPUT SET with your own name per set, TYPE and GAIN per set, GLOBAL EQ, PLAY OPTION,
+  EXP HOLD, LOCK, COLOR and OUT LEVEL. Each change shows the bytes first and is read back from the pedal.
+  SYSTEM backup as .syx.
+- **Memories**: drag a memory in the list to move it (the others shift along); copy, swap and compare memories;
+  **All to EX-4…** sends every changed memory in one go.
+- **Controls**: knobs for numbers, a list with lamps for named choices, a panel per category to pick the effect type.
+- Smaller fixes: DELAY TWIST shows only the parameters of the chosen type; page tabs are plain navigation.
+
+See **What's new** in the editor for the full history.
+
 ## Requirements
 - **Chrome or Edge** on desktop (Safari and Firefox do not offer Web MIDI with SysEx).
 - The EX-4 connected by USB.

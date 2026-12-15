@@ -9,6 +9,10 @@
 <body>
 <header>
   <div class="brand">EX-4 <span>editor</span> <small id="versie" class="muted"></small></div>
+  <nav class="tabs" aria-label="View">
+    <button id="tab-memory" class="tab" data-view="memory">Memory</button>
+    <button id="view-system" class="tab" data-view="system">SYSTEM</button>
+  </nav>
   <div class="actions">
     <button id="midi" class="btn">Connect MIDI</button>
     <button id="store" class="btn warn" hidden>Store in memory…</button>
@@ -20,6 +24,7 @@
         <label class="btn">Open .syx…<input type="file" id="file" accept=".syx" hidden></label>
         <button id="save" class="btn" disabled>Save as .syx</button>
         <button id="read" class="btn" disabled>Read range from the pedal…</button>
+        <button id="sysbackup" class="btn" disabled title="Reads the system settings from the pedal (read requests only) and saves them as .syx">Save SYSTEM as .syx</button>
         <button id="receive" class="btn" disabled>Receive BULK DUMP</button>
         <button id="live" class="btn" disabled>Live (temporary sound)…</button>
         <label class="small">EX-4 MIDI channel (RX CH) <input id="ex4ch" type="number" min="1" max="16" class="memnum"></label>
@@ -58,6 +63,17 @@
     <div class="row">
       <button value="cancel" class="btn">Cancel</button>
       <button value="ok" class="btn warn" id="confirm-ok">Send</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="memtool">
+  <form method="dialog">
+    <h2 id="memtool-title">Copy, swap or compare a memory</h2>
+    <div id="memtool-body"></div>
+    <div class="row">
+      <button value="cancel" class="btn">Cancel</button>
+      <button value="ok" class="btn" id="memtool-ok">OK</button>
     </div>
   </form>
 </dialog>

@@ -303,7 +303,14 @@ export function visibleSpecs(dump, n, i, specs) {
   const typeSpec = specs.find((s) => s.name === 'TYPE' && Array.isArray(s.values));
   if (!typeSpec) return specs;
   const sub = typeSpec.values[readRaw(dump, n, i, typeSpec)];
-  return specs.filter((s) => !Array.isArray(s.only_for) || s.only_for.includes(sub));
+  const byType = specs.filter((s) => !Array.isArray(s.only_for) || s.only_for.includes(sub));
+  // only_when = {param, values}: alleen tonen bij die stand van een andere parameter (bv. TWIST MODE RISE>FALL → FALL TIME)
+  return byType.filter((s) => {
+    const w = s.only_when;
+    if (!w) return true;
+    const ctl = byType.find((x) => x.name === w.param);
+    return !ctl || w.values.includes(ctl.values?.[readRaw(dump, n, i, ctl)]);
+  });
 }
 
 export function typeName(mapping, code) {
@@ -317,6 +324,54 @@ export function paramSpecs(mapping, typeCode) {
   return Object.entries(t)
     .filter(([, spec]) => spec && typeof spec === 'object' && spec.ui)
     .map(([name, spec]) => ({ name, ...spec }));
+}
+
+// ---------- memories kopiëren, wisselen, vergelijken (alleen in de dump; versturen gaat apart) ----------
+/** Alle bytes van memory n in de volgorde van MEM_BLOCKS; gooit als de memory niet volledig in de dump zit. */
+export function memBytes(d, n) {
+  const out = [];
+  for (const [o, len] of MEM_BLOCKS)
+    for (let k = 0; k < len; k++) {
+      const v = d.get(memBase(n) + o + k);
+      if (v === undefined) throw new Error(`${memLabel(n)} has not been read completely`);
+      out.push(v);
+    }
+  return out;
+}
+function setMemBytes(d, n, bytes) {
+  let i = 0;
+  for (const [o, len] of MEM_BLOCKS) for (let k = 0; k < len; k++) d.set(memBase(n) + o + k, bytes[i++]);
+}
+const checkMem = (n) => { if (!Number.isInteger(n) || n < 1 || n > 128) throw new Error(`invalid memory ${n}`); };
+/** Memory from volledig (ook de naam) over memory to zetten. */
+export function copyMemory(d, from, to) {
+  checkMem(from); checkMem(to);
+  if (from === to) throw new Error('source and target are the same memory');
+  memBytes(d, to); // doel moet volledig gelezen zijn
+  setMemBytes(d, to, memBytes(d, from));
+}
+export function swapMemories(d, a, b) {
+  checkMem(a); checkMem(b);
+  if (a === b) throw new Error('the same memory twice');
+  const x = memBytes(d, a), y = memBytes(d, b);
+  setMemBytes(d, a, y); setMemBytes(d, b, x);
+}
+/** Memory from naar plaats to verplaatsen; de memories ertussen schuiven één plaats op (zoals blokken in de chain). */
+export function moveMemory(d, from, to) {
+  checkMem(from); checkMem(to);
+  if (from === to) return;
+  const lo = Math.min(from, to), hi = Math.max(from, to);
+  const bytes = Array.from({ length: hi - lo + 1 }, (_, k) => memBytes(d, lo + k));
+  const moved = bytes.splice(from - lo, 1)[0];
+  bytes.splice(to - lo, 0, moved);
+  bytes.forEach((b, k) => setMemBytes(d, lo + k, b));
+}
+/** Offsets (binnen de memory) waar a en b verschillen. */
+export function memDiffOffsets(d, a, b) {
+  const x = memBytes(d, a), y = memBytes(d, b), out = [];
+  let i = 0;
+  for (const [o, len] of MEM_BLOCKS) for (let k = 0; k < len; k++, i++) if (x[i] !== y[i]) out.push(o + k);
+  return out;
 }
 
 // ---------- CHAIN (volgorde van de blokken) ----------
@@ -370,6 +425,178 @@ export function setFxOrder(d, n, order) {
 }
 
 export const SR_ID = 8;
+
+/** Schrijft een volledige CHAIN-volgorde (lijst van 11 ID's) als gelinkte lijst. */
+export function writeChain(d, n, list) {
+  if (list.length !== CHAIN_LEN - 1 || new Set(list).size !== list.length || list.some((x) => !(x >= 1 && x < CHAIN_LEN)))
+    throw new Error(`invalid CHAIN ${list}`);
+  const seq = [0, ...list];
+  const b = memBase(n) + CHAIN_OFF;
+  seq.forEach((x, k) => d.set(b + x, seq[(k + 1) % seq.length]));
+}
+
+// ---------- STRUCTURE (opname van het pedaal) ----------
+// Drie bytes samen: 02 00 00 (0 = SERIAL1, 1 = een van de andere), 01 50 03 en 01 60 00.
+export const STRUCTURES = ['SERIAL1', 'SERIAL2', 'PARALLEL1', 'PARALLEL2', 'PARALLEL3'];
+const STRUCT_OFF = [off3(2, 0, 0), off3(1, 0x50, 3), off3(1, 0x60, 0)];
+const STRUCT_CODE = [[0, 0, 0], [1, 1, 1], [1, 0, 0], [1, 0, 1], [1, 1, 0]];
+/** Vaste CHAIN die het pedaal zet bij een wissel vanuit SERIAL1: DIV(9) NS1 FX1 FX2 | 10 … FX3 FX4 MIX(11) FV. */
+const STRUCT_CHAIN = { sr: [9, 5, 1, 2, 10, 8, 6, 3, 4, 11, 7], stereo: [9, 5, 1, 2, 10, 6, 8, 3, 4, 11, 7] };
+
+/** Huidige STRUCTURE (index in STRUCTURES), of null bij een onbekende combinatie. */
+export function getStructure(d, n) {
+  const v = STRUCT_OFF.map((o) => d.get(memBase(n) + o));
+  if (v[0] === 0) return 0;
+  const k = STRUCT_CODE.findIndex((c) => c.every((x, i) => x === v[i]));
+  return k >= 0 ? k : null;
+}
+
+/**
+ * STRUCTURE wisselen zoals het pedaal: vanuit SERIAL1 zet het een vaste CHAIN en de plaatsen NS1 = INPUT,
+ * FV = OUTPUT, NS2 = SEND/RETURN (als S/R MODE = SEND/RETURN) of DIV(B) (vermoed bij STEREO I/O, opname 7/12).
+ * Tussen de andere structuren en terug naar SERIAL1 veranderen alleen de drie STRUCTURE-bytes.
+ */
+export function setStructure(d, n, k, srModeIsSendReturn = true) {
+  if (!(k >= 0 && k < STRUCT_CODE.length)) throw new Error(`invalid STRUCTURE ${k}`);
+  const from = getStructure(d, n), b = memBase(n);
+  if (from === k) return;
+  if (from === 0 && k !== 0) {
+    writeChain(d, n, srModeIsSendReturn ? STRUCT_CHAIN.sr : STRUCT_CHAIN.stereo);
+    d.set(b + PLACE_OF[5], 0); d.set(b + PLACE_OF[6], srModeIsSendReturn ? 5 : 7); d.set(b + PLACE_OF[7], 9);
+  }
+  STRUCT_OFF.forEach((o, i) => d.set(b + o, STRUCT_CODE[k][i]));
+}
+
+/** Vorm van een structuur (handleiding p. 8/20): split aan de ingang? (01 50 03) · samenvoegen in een mixer? (01 60 00 = 0) */
+export const structureShape = (k) => ({ splitAtInput: STRUCT_CODE[k]?.[1] === 1, merge: STRUCT_CODE[k]?.[2] === 0 });
+
+/**
+ * De CHAIN in stukken voor de weergave met takken: vóór de divider (9), tak A (9-10), tak B (10-11), na de mixer (11).
+ * null als 9/10/11 niet in die volgorde staan.
+ */
+export function chainSegments(d, n) {
+  const l = chainList(d, n), a = l.indexOf(9), b = l.indexOf(10), c = l.indexOf(11);
+  if (!(a >= 0 && a < b && b < c)) return null;
+  return { pre: l.slice(0, a), A: l.slice(a + 1, b), B: l.slice(b + 1, c), post: l.slice(c + 1) };
+}
+
+/** Ankerpunt (ID in de CHAIN, null = vooraan) van een PLACE-waarde. */
+const placeAnchor = (p) => (p === 0 ? null : p <= 4 ? p : { 5: 8, 6: 9, 7: 10, 8: 11, 9: 11 }[p]);
+
+/**
+ * Blok id (FX 1-4 of S/R 8) verplaatsen naar direct na ankerpunt after (ID in de CHAIN, null = vooraan).
+ * NS1/NS2/FV die bij dat blok horen (hun PLACE wijst ernaar en ze staan er direct achter) verhuizen mee.
+ */
+export function moveAfter(d, n, id, after) {
+  const list = chainList(d, n);
+  let k = list.indexOf(id);
+  if (k < 0) throw new Error(`block ${id} not in the CHAIN`);
+  const unit = [id];
+  while (k + 1 < list.length && PLACE_OF[list[k + 1]] !== undefined && placeAnchor(placeOf(d, n, list[k + 1])) === id) unit.push(list[++k]);
+  if (unit.includes(after)) return;
+  const rest = list.filter((x) => !unit.includes(x));
+  const at = after == null ? 0 : rest.indexOf(after) + 1;
+  if (after != null && at === 0) throw new Error(`anchor ${after} not in the CHAIN`);
+  rest.splice(at, 0, ...unit);
+  writeChain(d, n, rest);
+}
+
+/** NS1 = 5, NS2 = 6, FV = 7 → hun PLACE-waarde. */
+export const PLACE_IDS = { NS1: 5, NS2: 6, FV: 7 };
+export const PLACE_VALUES = ['INPUT', 'FX1', 'FX2', 'FX3', 'FX4', 'SEND/RETURN', 'DIV(A)', 'DIV(B)', 'MIX', 'OUTPUT'];
+export const placeOf = (d, n, id) => d.get(memBase(n) + PLACE_OF[id]);
+
+/**
+ * Zet NS1/NS2/FV op een andere plaats, zoals het pedaal het zelf doet (opname van het pedaal,
+ * SERIAL1 en SERIAL2): PLACE-byte + het blok in de CHAIN verplaatsen naar direct na zijn ankerpunt:
+ * INPUT = vooraan, FX1-FX4 = na dat effect, SEND/RETURN = na S/R (8), DIV(A) = na 9, DIV(B) = na 10,
+ * MIX en OUTPUT = na 11.
+ */
+export function setPlace(d, n, id, p) {
+  if (PLACE_OF[id] === undefined) throw new Error(`no PLACE for block ${id}`);
+  if (!(Number.isInteger(p) && p >= 0 && p <= 9)) throw new Error(`invalid PLACE ${p}`);
+  const list = chainList(d, n).filter((x) => x !== id);
+  const anchor = p === 0 ? null : p <= 4 ? p : { 5: SR_ID, 6: 9, 7: 10, 8: 11, 9: 11 }[p];
+  const at = anchor == null ? 0 : list.indexOf(anchor) + 1;
+  if (anchor != null && at === 0) throw new Error(`anchor ${anchor} not in the CHAIN`);
+  list.splice(at, 0, id);
+  writeChain(d, n, list);
+  d.set(memBase(n) + PLACE_OF[id], p);
+}
+
+/** SYSTEM-gebied: de 15 blokken van de bulk dump (adres, aantal bytes); zie mapping.json → system. */
+export const SYSTEM_BLOCKS = [
+  ['10 00 00 00', 31], ['10 00 10 00', 21], ['10 00 20 00', 1], ['10 00 30 00', 8], ['10 00 40 00', 8], ['10 00 50 00', 8],
+  ['10 00 60 00', 11], ['10 00 70 00', 23], ['10 01 00 00', 23], ['10 01 10 00', 23], ['10 01 20 00', 23], ['10 01 30 00', 23],
+  ['10 01 40 00', 23], ['10 01 50 00', 23], ['10 01 60 00', 23],
+].map(([a, len]) => ({ addr: a2i(a.split(' ').map((x) => parseInt(x, 16))), len }));
+/** Leesverzoeken voor een SYSTEM-back-up (alleen RQ1). */
+export const systemRequests = () => SYSTEM_BLOCKS.map(({ addr, len }) => ({ n: null, label: 'SYSTEM', addr, len, msg: buildRQ1(addr, len) }));
+
+/**
+ * Bekende SYSTEM-velden voor de SYSTEM-pagina (adres absoluut). status „bevestigd” = op het pedaal gecontroleerd;
+ * de rest is vermoed (indeling van de bulk dump + Parameter Guide p. 31-33, 44) en nog niet schrijfbaar.
+ */
+const sa = (a, k = 0) => a2i(a.split(' ').map((x) => parseInt(x, 16))) + k;
+const OK = 'confirmed', GUESS = 'assumed';
+const MEMNUM = { kind: 'memnum', nibbles: 2 };
+const EQ = (b) => [
+  ['LOW GAIN', 0, { kind: 'num', min: -20, max: 20, add: 20, unit: 'dB' }], ['HIGH GAIN', 1, { kind: 'num', min: -20, max: 20, add: 20, unit: 'dB' }],
+  ['MID FREQ', 2, { kind: 'list', table: 'FREQ_20_12k5' }], ['MID Q', 3, { kind: 'list', table: 'EQ_Q' }],
+  ['MID GAIN', 4, { kind: 'num', min: -20, max: 20, add: 20, unit: 'dB' }], ['LOW CUT', 5, { kind: 'list', table: 'FLAT_FREQ_20_12k5' }],
+  ['HIGH CUT', 6, { kind: 'list', table: 'FREQ_20_12k5_FLAT' }], ['LEVEL', 7, { kind: 'num', min: -20, max: 20, add: 20, unit: 'dB' }],
+].map(([name, k, ui]) => ({ name, addr: sa(b, k), ui, status: OK }));
+// Bevestigd 14/12 (opname): INPUT SET = byte 0 van 10 00 10 00 (0 = SET1), daarna 10 × GAIN (10 = 0 dB) en 10 × TYPE (0 = GUITAR);
+// OUT LEVEL = 10 00 00 09-0A als nib2 (6 4 = 100, de fabriekswaarde). LOCK = 10 00 00 07 (confirmed 14/12).
+export const SYSTEM_GROUPS = [
+  { title: 'PLAY OPTION', fields: [
+    { name: 'MEM EXTENT MIN', addr: sa('10 00 00 00'), ui: MEMNUM, status: OK },
+    { name: 'MEM EXTENT MAX', addr: sa('10 00 00 02'), ui: MEMNUM, status: OK },
+  ] },
+  { title: 'HARDWARE SETTING', fields: [
+    { name: 'EXP HOLD', addr: sa('10 00 00 06'), ui: { kind: 'bool' }, status: OK },
+    { name: 'LOCK', addr: sa('10 00 00 07'), ui: { kind: 'bool' }, status: 'confirmed: OFF → ON → OFF = 0 → 1 → 0 (recording 14/12)' },
+    { name: 'COLOR', addr: sa('10 00 00 08'), status: 'confirmed: GREEN = 3 (recording 7/12) and order as in the pedal menu (14/12)',
+      values: ['FULL', 'RED', 'BLUE', 'GREEN', 'YELLOW', 'ORANGE', 'PINK', 'PURPLE', 'LIGHT BLUE', 'CYAN', 'WHITE'],
+      ui: { kind: 'list', values: 'self' } },
+    { name: 'FOOTSW (byte 4)', addr: sa('10 00 00 04'), ui: { kind: 'raw' }, readonly: true, status: 'assumed: a footswitch setting, which one is unknown' },
+  ] },
+  { title: 'OUTPUT', fields: [
+    { name: 'OUT LEVEL', addr: sa('10 00 00 09'), ui: { kind: 'num', min: 1, max: 200, add: 0, nibbles: 2 }, status: 'confirmed: 30 → 120 → 30 = 1 14 → 7 8 → 1 14 (nib2; recording 14/12)' },
+  ] },
+  { title: 'INPUT SETTING', fields: [
+    { name: 'INPUT SET', addr: sa('10 00 10 00'), values: Array.from({ length: 10 }, (_, k) => `SET${k + 1}`), ui: { kind: 'list', values: 'self' }, status: 'confirmed: SET1 → SET2 → SET1 = 0 → 1 → 0 (recording 14/12)' },
+    ...Array.from({ length: 10 }, (_, k) => [
+      { name: `SET${k + 1} TYPE`, set: k + 1, addr: sa('10 00 10 00', 11 + k), values: ['GUITAR', 'BASS'], ui: { kind: 'list', values: 'self' }, status: 'confirmed with SET2: GUITAR = 0, BASS = 1 (recording 14/12)' },
+      { name: `SET${k + 1} GAIN`, set: k + 1, addr: sa('10 00 10 00', 1 + k), ui: { kind: 'num', min: -10, max: 10, add: 10, unit: 'dB' }, status: 'confirmed with SET2: 0 dB = 10, +3 dB = 13 (recording 14/12)' },
+    ]).flat()] },
+  { title: 'GLOBAL EQ', fields: [
+    { name: 'SET', addr: sa('10 00 20 00'), values: ['OFF', 'SET1', 'SET2', 'SET3'], ui: { kind: 'list', values: 'self' },
+      status: 'assumed: SET3 = 3 confirmed; 0 = OFF assumed' },
+  ] },
+  ...[1, 2, 3].map((k) => ({ title: `GLOBAL EQ SET${k}`, fields: EQ(`10 00 ${(2 + k).toString(16)}0 00`) })),
+  { title: 'MIDI', readonly: true, fields: [
+    { name: 'RX CH', addr: sa('10 00 60 00'), ui: { kind: 'num', min: 1, max: 16, add: -1, unit: '' }, status: GUESS },
+    { name: 'CLOCK OUT', addr: sa('10 00 60 03'), ui: { kind: 'bool' }, status: OK },
+    ...['PDL1', 'PDL2', 'CTL1(3)', 'CTL2(4)', 'EXP'].map((p, k) => ({ name: `${p} CC`, addr: sa('10 00 60 06', k),
+      ui: { kind: 'cc' }, status: k ? GUESS : OK })),
+  ] },
+  { title: 'ASSIGN PREF (MEMORY or SYSTEM)', readonly: true, fields: Array.from({ length: 8 }, (_, k) => ({
+    name: `ASSIGN ${k + 1}`, addr: SYSTEM_BLOCKS[7 + k].addr, values: ['MEMORY', 'SYSTEM'], ui: { kind: 'list', values: 'self' }, status: OK })) },
+];
+
+/** Huidige waarde van een SYSTEM-veld uit een byte-lezer get(addr). */
+export function sysRead(f, get) {
+  const b = get(f.addr);
+  if (b === undefined) return undefined;
+  return f.ui.nibbles ? ((b & 15) << 4) | (get(f.addr + 1) & 15) : b;
+}
+/** Bytes en DT1 om een SYSTEM-veld te schrijven (één bericht, alleen dat veld). */
+export function sysWriteMessage(f, v) {
+  if (!Number.isInteger(v) || v < 0 || v > (f.ui.nibbles ? 255 : 127)) throw new Error(`invalid value ${v} for ${f.name}`);
+  const data = f.ui.nibbles ? [(v >> 4) & 15, v & 15] : [v];
+  return { data, msg: buildDT1(f.addr, data) };
+}
 
 /** SYSTEM → HARDWARE SETTING → S/R MODE (0 = STEREO I/O, 1 = SEND/RETURN); geldt voor alle memories.
  *  Bevestigd 2026-12-11: lezen met RQ1 en schrijven met één DT1 werken, het pedaal toont de nieuwe stand meteen. */

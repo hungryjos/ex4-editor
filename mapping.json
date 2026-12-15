@@ -421,7 +421,7 @@
       },
       "STRUCTURE": {
         "offset": "02 00 00",
-        "encoding": "u8, index",
+        "encoding": "u8: 0 = SERIAL1, 1 = andere; samen met 01 50 03 en 01 60 00 (zie ex4.STRUCTURES)",
         "values": [
           "SERIAL1",
           "SERIAL2",
@@ -499,18 +499,10 @@
           "values": "self"
         }
       },
-      "MIXER MODE": {
+      "STRUCTURE (01 60 00)": {
         "offset": "01 60 00",
-        "encoding": "u8, index",
-        "values": [
-          "STEREO",
-          "PAN L/R"
-        ],
-        "status": "assumed",
-        "ui": {
-          "kind": "list",
-          "values": "self"
-        }
+        "encoding": "u8, deel van STRUCTURE",
+        "status": "assumed"
       },
       "MIXER A LEVEL": {
         "offset": "01 60 01",
@@ -1952,6 +1944,12 @@
           "min": 0,
           "max": 100,
           "add": 0
+        },
+        "only_when": {
+          "param": "TWIST MODE",
+          "values": [
+            "RISE>FALL"
+          ]
         }
       },
       "TRIGGER": {
@@ -2084,6 +2082,12 @@
           "min": 0,
           "max": 100,
           "add": 0
+        },
+        "only_when": {
+          "param": "TWIST MODE",
+          "values": [
+            "RISE>FADE"
+          ]
         }
       },
       "TWIST LEVEL": {
@@ -6842,7 +6846,8 @@
       },
       "INPUT SETTING SET1-10": {
         "offset": "00 10 00",
-        "status": "assumed"
+        "status": "confirmed",
+        "encoding": "byte 0 = INPUT SET (0 = SET1); bytes 1-10 = GAIN SET1-10 (10 = 0 dB, -10..+10); bytes 11-20 = TYPE SET1-10 (0 = GUITAR, 1 = BASS)"
       },
       "GLOBAL EQ SELECT": {
         "offset": "00 20 00",
@@ -6880,6 +6885,16 @@
           "STEREO I/O",
           "SEND/RETURN"
         ],
+        "status": "confirmed"
+      },
+      "OUT LEVEL": {
+        "offset": "00 00 09",
+        "encoding": "nib2, 1-200",
+        "status": "confirmed"
+      },
+      "LOCK": {
+        "offset": "00 00 07",
+        "encoding": "u8, 0 = OFF, 1 = ON",
         "status": "confirmed"
       }
     }

@@ -27,6 +27,31 @@
 
   <!-- New release: add an h2 with the date and a short list at the top, before running make_public.py. -->
 
+  <h2>15 December 2026 – big update</h2>
+  <p>This is a <b>major update</b> compared to the version of 11 December: much of the editor was rebuilt, and it can
+    now also change <b>SYSTEM settings</b> (which apply to the whole pedal) and <b>move memories</b> on the pedal.</p>
+  <p class="warntext" style="border:1px solid var(--warn);border-radius:6px;padding:8px 12px">⚠️ <b>Make a full backup first</b>: More → Read range from the pedal (U001–U128), then Save as .syx,
+    and on the SYSTEM page save a SYSTEM backup as well. Using the editor is entirely <b>at your own risk</b>.</p>
+  <ul>
+    <li><b>New chain view</b>: the chain is a row of blocks in the color of each effect type, with an on/off switch on
+      every block. Drag a block by its grip to change the order. The selected block opens large below the row.</li>
+    <li><b>STRUCTURE</b> (SERIAL1, SERIAL2, PARALLEL1–3) can be set from the editor. The chain shows the A and B branches,
+      and you can drag blocks between them. NS1, NS2 and FV move with the effect they belong to.</li>
+    <li><b>Mixer in the chain</b>: an A and B LEVEL block at the start of each branch, and A/B BALANCE as a vertical slider
+      after the branches. It snaps to 50:50, and a double-click resets it. SPREAD is hidden when S/R MODE is SEND/RETURN
+      (the output is mono then).</li>
+    <li><b>MASTER block</b> next to the chain: click it to open the MASTER settings.</li>
+    <li><b>SYSTEM page is editable</b>: INPUT SET with a name of your own per set (for example per guitar), TYPE and GAIN
+      per set, GLOBAL EQ as knobs per band, PLAY OPTION, EXP HOLD, LOCK, COLOR and OUT LEVEL. Every change shows the
+      bytes first and is read back from the pedal. SYSTEM backup as .syx.</li>
+    <li><b>Memories</b>: drag a memory in the list to move it; the others shift along. Copy, swap and compare
+      memories. <b>All to EX-4…</b> at the top of the list sends every changed memory in one go.</li>
+    <li><b>Controls</b>: knobs for numbers (drag, scroll or type), a list with lamps for named choices, and a panel
+      per category to pick the effect type. Knobs with a ± range stop briefly at 0.</li>
+    <li>DELAY TWIST: FALL TIME only shows for RISE&gt;FALL, and FADE TIME only for RISE&gt;FADE.</li>
+    <li>Page tabs at the top are now plain navigation, with the current page underlined.</li>
+  </ul>
+
   <h2>11 December 2026</h2>
   <ul>
     <li><b>Offline use</b>: the <b>⬇ Offline</b> button downloads the whole editor as one HTML file. Open it with a

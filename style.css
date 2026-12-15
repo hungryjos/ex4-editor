@@ -44,9 +44,22 @@ input.name { background: var(--panel); border: 1px solid var(--line); color: var
 .fx.on { border-color: #3d5a47; }
 .fxhead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .fxlabel { font-weight: 700; color: var(--accent); }
-.toggle { background: var(--panel2); border: 1px solid var(--line); color: var(--muted); border-radius: 999px;
-  padding: 3px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; min-width: 52px; }
-.toggle[aria-pressed="true"] { color: #0f1a13; background: var(--on); border-color: var(--on); }
+/* AAN/UIT-schakelaar: pil met een bolletje; aan = bolletje rechts en de pil licht op in de kleur van het blok */
+.toggle { --sw: var(--fxc, var(--on)); position: relative; flex: none; justify-self: start; width: 64px; height: 28px; padding: 0; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: #2b2f36; color: #8d939c; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: .06em; transition: background .15s; }
+.toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #c9cdd3; box-shadow: 0 1px 3px rgba(0,0,0,.5); transition: left .15s; }
+.toggle .tlabel { position: absolute; top: 50%; transform: translateY(-50%); right: 10px; }
+.toggle[aria-checked="true"] { background: var(--sw); border-color: var(--sw); color: #111317; box-shadow: 0 0 10px color-mix(in srgb, var(--sw) 45%, transparent); }
+.toggle[aria-checked="true"]::after { left: calc(100% - 23px); background: #fff; }
+.toggle[aria-checked="true"] .tlabel { right: auto; left: 10px; }
+.toggle:focus-visible { outline: 2px solid var(--sw); outline-offset: 2px; }
+/* mini-schakelaar in de chaintegel */
+.tsw { position: relative; width: 26px; height: 14px; padding: 0; border-radius: 999px; border: 1px solid #454a53; background: #2b2f36; cursor: pointer; flex: none; }
+.tsw::after { content: ''; position: absolute; top: 1px; left: 1px; width: 10px; height: 10px; border-radius: 50%; background: #9aa0a9; transition: left .12s; }
+.tsw[aria-checked="true"] { background: var(--fxc); border-color: var(--fxc); box-shadow: 0 0 6px var(--fxc); }
+.tile:not(.tinted) .tsw[aria-checked="true"] { background: var(--on); border-color: var(--on); box-shadow: 0 0 6px var(--on); }
+.tsw[aria-checked="true"]::after { left: 13px; background: #fff; }
+.tsw:hover { border-color: #fff; }
 select, input[type=number] { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
   border-radius: 5px; padding: 4px 6px; font: inherit; }
 select.type { flex: 1; font-weight: 600; }
@@ -124,8 +137,9 @@ details.meer .menu { position: absolute; right: 0; top: calc(100% + 6px); z-inde
 .memhead .grow { flex: 1; }
 .mem.notloaded { opacity: .6; }
 .btn.primary { border-color: var(--accent); color: var(--accent); }
+.songnr { white-space: nowrap; color: var(--text); font-variant-numeric: tabular-nums; }
 select.fav { width: 44px; }
-details.favs { margin: 10px 0; }
+.favs { margin: 0; }
 .fxgrid.chain .fxhead { cursor: grab; }
 .fxgrid.chain .fx.over { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .fxgrid.chain .fx.dragging { opacity: .5; }
@@ -154,6 +168,250 @@ body.dragfx, body.dragfx * { cursor: grabbing !important; user-select: none; }
 .srbtns { display: flex; gap: 6px; flex-wrap: wrap; }
 .warntext { color: #ffb3a3; }
 .srbtns .btn.primary:disabled { opacity: 1; background: var(--accent); color: #1a1408; font-weight: 700; }
+
+/* vergelijking van twee memories */
+table.cmp { border-collapse: collapse; width: 100%; max-width: 900px; font-size: 13px; }
+table.cmp th { text-align: left; color: var(--accent); padding: 6px 10px; border-bottom: 1px solid var(--line); }
+table.cmp td { padding: 4px 10px; border-bottom: 1px solid var(--line); }
+table.cmp tr.first td { border-top: 1px solid var(--line); padding-top: 8px; }
+table.cmp td:nth-child(3), table.cmp td:nth-child(4) { font-family: var(--mono, monospace); }
+
+/* Effectkleuren (voorbeeld): blok getint in de kleur van het effecttype, zoals op het pedaal */
+.fx.tinted { --fxsoft: color-mix(in srgb, var(--fxc) 55%, #fff 25%);
+  border-color: color-mix(in srgb, var(--fxc) 45%, var(--line));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fxc) 16%, var(--panel)) 0, var(--panel) 120px); }
+.fx.tinted.on { border-color: color-mix(in srgb, var(--fxc) 80%, var(--line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fxc) 35%, transparent), 0 6px 24px -12px var(--fxc); }
+.fx.tinted:not(.on) { filter: saturate(.35) brightness(.85); }
+.fx.tinted .fxlabel { color: var(--fxsoft); }
+.fx.tinted .fxhead { border-bottom: 2px solid color-mix(in srgb, var(--fxc) 60%, transparent); padding-bottom: 8px; }
+.fx.tinted .toggle[aria-pressed="true"] { background: var(--fxc); border-color: var(--fxc); color: #111; }
+.fx.tinted input[type=range] { accent-color: var(--fxsoft); }
+.fx.tinted select.type { border-color: color-mix(in srgb, var(--fxc) 50%, var(--line)); }
+
+/* CHAIN als rij tegels (12/12), het gekozen blok groot eronder */
+.chainstrip { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 6px 4px 12px; margin-bottom: 6px;
+  background: linear-gradient(var(--line), var(--line)) no-repeat 0 calc(50% - 3px) / 100% 2px; }
+.seg { display: flex; align-items: center; gap: 8px; min-height: 60px; }
+.seg:empty { display: none; }
+body.dragfx .seg:empty { display: flex; min-width: 70px; border: 1px dashed #4a505a; border-radius: 10px; }
+.chainstrip .node { flex: none; background: var(--bg); padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px;
+  font: 700 10px "SF Mono", ui-monospace, monospace; letter-spacing: .06em; color: var(--muted); white-space: nowrap; }
+.branches { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 8px 14px; border: 2px solid var(--line); border-radius: 16px; background: var(--bg); }
+.branches.open { border-right-style: dashed; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.brrows { display: flex; flex-direction: column; gap: 10px; }
+.branches { flex-direction: row !important; align-items: stretch; }
+.balcol { flex: none; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-left: 10px; margin-left: 2px; border-left: 1px solid var(--line); }
+.mixval { display: inline-block; font-variant-numeric: tabular-nums; text-align: right; }
+.balval .mixval, .abcap .mixval { min-width: 6ch; text-align: left; }
+.abtop .mixval { min-width: 3ch; }
+.sprctl.dim { opacity: .4; }
+.balend { font: 700 11px "SF Mono", ui-monospace, monospace; color: var(--text); }
+.balval { font: 700 9px "SF Mono", ui-monospace, monospace; color: var(--muted); white-space: nowrap; }
+.balval .mixval { color: var(--accent); }
+.baltrack { position: relative; flex: 1; display: flex; min-height: 90px; }
+input.bal { writing-mode: vertical-lr; direction: ltr; flex: 1; width: 18px; margin: 2px 0; accent-color: var(--accent); cursor: ns-resize; }
+.balmid { position: absolute; left: -5px; right: -5px; top: 50%; height: 2px; margin-top: -1px; background: var(--muted); border-radius: 1px; pointer-events: none; opacity: .7; }
+input.spr:disabled { cursor: not-allowed; }
+.abblk { flex: none; width: 64px; display: flex; flex-direction: column; gap: 1px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+.abtop { display: flex; justify-content: space-between; align-items: baseline; }
+.abname { font: 800 15px "SF Mono", ui-monospace, monospace; color: var(--text); }
+.abtop .mixval { font: 700 12px "SF Mono", ui-monospace, monospace; color: var(--accent); }
+.abcap { font: 700 8px "SF Mono", ui-monospace, monospace; letter-spacing: .08em; color: var(--muted); white-space: nowrap; }
+.abcap .mixval { color: var(--accent); }
+input.lvl, input.spr { width: 100%; height: 14px; margin: 0; accent-color: var(--accent); }
+.chainstrip .node.mixnode { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 6px; }
+.sprctl { display: flex; flex-direction: column; align-items: center; width: 66px; }
+.branch { display: flex; align-items: center; gap: 10px; min-height: 60px;
+  background: linear-gradient(var(--line), var(--line)) no-repeat 0 50% / 100% 2px; }
+.branch .seg:empty { display: flex; min-width: 40px; }
+.blabel { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line);
+  font: 700 11px "SF Mono", ui-monospace, monospace; color: var(--text); }
+.chainstrip .io { background: var(--bg); font: 600 11px "SF Mono", ui-monospace, monospace; color: var(--muted); padding: 0 4px; }
+.tile { --fxc: #8d9099; flex: 0 0 122px; display: flex; flex-direction: column; gap: 6px; min-height: 60px; padding: 9px 11px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: #7d818a; text-align: left;
+  cursor: grab; font: inherit; transition: transform .12s, box-shadow .12s; }
+.tile.small { flex-basis: 96px; }
+.tile:hover { transform: translateY(-2px); }
+.tile .tiletop { display: flex; align-items: center; justify-content: space-between; }
+.tile .slot { font: 700 12px "SF Mono", ui-monospace, monospace; }
+.tile .led { width: 9px; height: 9px; border-radius: 50%; background: #3a3e46; }
+.tile .tname { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile.on { color: var(--text); border-color: color-mix(in srgb, var(--fxc) 55%, var(--line)); }
+.tile.on .slot { color: color-mix(in srgb, var(--fxc) 70%, #fff 20%); }
+.tile.on .led { background: var(--fxc); box-shadow: 0 0 6px var(--fxc); }
+.tile.on.tinted { background: color-mix(in srgb, var(--fxc) 20%, var(--panel)); }
+.tile.on:not(.tinted) .led { background: var(--on); box-shadow: 0 0 6px var(--on); }
+.tile.sel { border-width: 2px; border-color: var(--fxc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--fxc) 30%, transparent); }
+.tile:not(.tinted).sel { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+.tile.over { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.tile.over.before { box-shadow: -7px 0 0 -2px var(--accent); outline: none; }
+.tile.over.after { box-shadow: 7px 0 0 -2px var(--accent); outline: none; }
+.tile.dragging { opacity: .5; }
+.fx.big { margin-bottom: 14px; }
+.fx.big .params { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 28px; }
+.fx.big.sr { border-color: var(--accent); }
+
+/* Draaiknoppen (12/12) */
+.kpages { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
+.kpage { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px 10px; background: color-mix(in srgb, var(--bg) 60%, transparent); }
+.kpnr { font: 600 10px "SF Mono", ui-monospace, monospace; color: var(--muted); letter-spacing: .08em; margin-bottom: 4px; }
+.kprow { display: flex; gap: 6px; align-items: flex-start; }
+.knob { --kc: var(--fxc, var(--accent)); position: relative; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.knob.wide { width: 300px; align-items: stretch; justify-content: center; min-height: 100px; }
+.kdial { padding: 0; border: 0; background: none; line-height: 0; cursor: ns-resize; border-radius: 50%; touch-action: none; }
+.knob .kdial[aria-valuetext] { cursor: pointer; }
+.kdial:focus-visible { outline: 2px solid var(--kc); outline-offset: 2px; }
+.kring { fill: none; stroke: #2a2e35; stroke-width: 6; stroke-linecap: round; }
+.kboog { fill: none; stroke: var(--kc); stroke-width: 6; stroke-linecap: round; }
+.kkap { fill: #1b1e23; stroke: #3a3f48; }
+.kwijzer { stroke: var(--kc); stroke-width: 3; stroke-linecap: round; }
+.kstip { fill: #5b616b; } .kstip.aan { fill: var(--kc); }
+.kval { border: 0; background: none; color: var(--text); font: 700 13px "SF Mono", ui-monospace, monospace; padding: 1px 4px; border-radius: 4px; cursor: text; white-space: nowrap; max-width: 104px; overflow: hidden; text-overflow: ellipsis; }
+.knob .kval[aria-expanded] { cursor: pointer; }
+.kval:hover { background: var(--panel2); }
+.kinput { width: 80px; font: 700 13px "SF Mono", ui-monospace, monospace; text-align: center; }
+.kname { font-size: 11px; color: var(--muted); text-align: center; letter-spacing: .03em; }
+.knotes { font-size: 11px; max-width: 100px; margin-top: 2px; }
+.kswitch { margin: 14px 0 12px; min-width: 56px; }
+.knob.keuze { width: auto; min-width: 120px; max-width: 220px; align-items: flex-start; gap: 6px; }
+.knob.keuze .kname { align-self: stretch; text-align: left; padding-left: 4px; }
+.kkeuzes { display: flex; flex-direction: column; gap: 1px; }
+.kopt { display: flex; align-items: center; gap: 7px; min-height: 22px; padding: 0 8px 0 4px; border: 0; border-radius: 5px; background: none;
+  color: #8d939c; font-size: 12px; white-space: nowrap; cursor: pointer; text-align: left; }
+.kopt:hover { background: var(--panel2); color: #fff; }
+.kopt.aan { color: #fff; font-weight: 700; }
+.klamp { width: 7px; height: 7px; border-radius: 50%; background: #2f343b; flex: none; }
+.kopt.aan .klamp { background: var(--kc); box-shadow: 0 0 6px var(--kc); }
+
+/* ---------- stap 3: tabs, speelscherm, instellingsknoppen ---------- */
+.tabs { display: flex; gap: 22px; flex-wrap: wrap; align-self: stretch; align-items: stretch; margin-left: 8px; }
+/* paginanavigatie: geen knoppen, maar duidelijk leesbare titels; de huidige pagina in de accentkleur met een lijn eronder */
+.tab { position: relative; padding: 0 2px; border: 0; background: none; color: #c9ccd2; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.tab::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 2px; background: transparent; }
+.tab:hover { color: #fff; }
+.tab:hover::after { background: #4a505a; }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.tab[aria-current=page] { color: var(--accent); font-weight: 700; }
+.tab[aria-current=page]::after { background: var(--accent); }
+.play { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 16px 20px; margin-bottom: 20px;
+  border-radius: 14px; background: #0b0c0e; border: 1px solid var(--line); }
+.pnum { font: 700 40px/1 "SF Mono", ui-monospace, monospace; color: var(--accent); }
+.pmid { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.play input.name { font: 700 24px "SF Mono", ui-monospace, monospace; letter-spacing: .04em; background: transparent; border-color: transparent; padding: 2px 6px; width: 17ch; }
+.play input.name:hover, .play input.name:focus { border-color: var(--line); background: var(--panel); }
+.psum { align-self: flex-start; border: 0; background: none; color: var(--muted); font-size: 13px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+.psum:hover { color: var(--text); background: var(--panel2); }
+.pnav { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; }
+.pnav:hover:not(:disabled) { border-color: var(--accent); }
+.pnav:disabled { opacity: .35; cursor: default; }
+.play .grow { flex: 1; }
+.settings { margin-top: 22px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: #c9cdd3; font: inherit; font-size: 13px; cursor: pointer; }
+.pill:hover { color: #fff; border-color: #4a505a; }
+.pill[aria-expanded=true] { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); border-color: var(--accent); color: #fff; font-weight: 600; }
+.settings .panel { margin-top: 14px; padding: 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.settings .panel > h2.section:first-child { margin-top: 0; }
+
+/* ---------- stap 4: effecttype kiezen per categorie ---------- */
+.typebtn { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--fxc, var(--accent)) 60%, var(--line)); background: var(--panel); color: #fff; font: inherit; font-weight: 700; font-size: 15px; }
+.typebtn:hover, .typebtn[aria-expanded=true] { border-color: var(--fxc, var(--accent)); }
+.typebtn .tlbl { font-size: 11px; letter-spacing: .1em; color: var(--muted); font-weight: 600; }
+.fxhead .grow { flex: 1; }
+.fx.big { position: relative; }
+.tpveil { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.35); }
+.typepick { position: absolute; z-index: 41; left: 12px; right: 12px; top: 58px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px 10px;
+  padding: 14px; border-radius: 12px; background: #0b0c0e; border: 1px solid #3a3f48; box-shadow: 0 18px 40px rgba(0,0,0,.6); }
+.tpcol { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tpcat { padding: 2px 4px 8px; margin-bottom: 2px; border-bottom: 1px solid var(--line); font-size: 10px; letter-spacing: .1em; color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tpick { --tc: var(--accent); display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 8px; border-radius: 7px; cursor: pointer; text-align: left;
+  border: 1px solid transparent; background: none; color: #b7bcc4; font: inherit; font-size: 12px; line-height: 1.15; }
+.tpick:hover { color: #fff; border-color: color-mix(in srgb, var(--tc) 55%, var(--line)); }
+.tpick:hover .klamp { background: color-mix(in srgb, var(--tc) 45%, #2f343b); }
+.tpick.aan { color: #fff; font-weight: 700; border-color: var(--tc); background: color-mix(in srgb, var(--tc) 18%, var(--panel)); }
+.tpick.aan .klamp { background: var(--tc); box-shadow: 0 0 6px var(--tc); }
+.tpick:focus-visible { outline: 2px solid var(--tc); outline-offset: 2px; }
+
+/* ---------- eigen keuzemenu (i.p.v. de browser-select) ---------- */
+.dd { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; padding: 0 10px; max-width: 100%;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.dd:hover, .dd[aria-expanded=true] { border-color: color-mix(in srgb, var(--fxc, var(--accent)) 70%, var(--line)); }
+.dd:focus-visible { outline: 2px solid var(--fxc, var(--accent)); outline-offset: 2px; }
+.dd .ddl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd .ddv { color: var(--muted); font-size: 14px; line-height: 1; }
+.dd:hover .ddv, .dd[aria-expanded=true] .ddv { color: var(--text); }
+.dd.wide { width: 100%; }
+.dd.knotes { min-height: 26px; font-size: 12px; margin-top: 2px; max-width: 104px; }
+.dd.favdd { min-height: 40px; padding: 0 12px; font-size: 16px; gap: 10px; }
+.dd.favdd .ddv { font-size: 16px; }
+.ddpop { --kc: var(--accent); position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 1px; min-width: 140px; max-height: 60vh; overflow-y: auto;
+  padding: 6px; border-radius: 10px; background: #0b0c0e; border: 1px solid #3a3f48; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+.ddpop .kopt { min-height: 28px; }
+.ddpop .kopt:focus-visible { outline: 2px solid var(--kc); outline-offset: -2px; }
+.ddhead { padding: 8px 8px 3px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.ddsep { height: 1px; margin: 4px 2px; background: var(--line); }
+
+/* ---------- slepen in de chainrij ---------- */
+.tile { cursor: grab; }
+.tile .tiletop { gap: 6px; }
+.tile .slot { margin-right: auto; }
+.tile.lifted { transform: rotate(-1.5deg) scale(1.04) !important; box-shadow: 0 14px 30px rgba(0,0,0,.55), 0 0 0 2px var(--fxc, var(--accent)); opacity: .96; transition: none; }
+.tilegap { flex: none; border-radius: 10px; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+.chainwrap { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.chainwrap .chainstrip { align-self: stretch; }
+.structchip { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 3px 10px;
+  font: 700 10px "SF Mono", ui-monospace, monospace; letter-spacing: .08em; cursor: pointer; }
+.structchip:hover { color: var(--text); border-color: var(--accent); }
+.mstile { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 10px; min-height: 60px; justify-content: center;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); color: var(--text); cursor: pointer; }
+.mstile .slot { font: 700 12px "SF Mono", ui-monospace, monospace; letter-spacing: .06em; color: var(--muted); }
+.mstile .msum { font: 600 11px "SF Mono", ui-monospace, monospace; color: var(--text); white-space: nowrap; }
+.mstile:hover, .mstile.sel { border-color: var(--accent); }
+.mstile.sel .slot { color: var(--accent); }
+.chainrow { align-self: stretch; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.chainrow .chainstrip { flex: 1; min-width: 0; }
+.chainrow .mstile { margin-bottom: 12px; }
+.fx.group.wide { grid-column: 1 / -1; }
+.insets { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 8px; }
+.inset { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--panel); }
+.inset.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.insetnr { font: 700 11px "SF Mono", ui-monospace, monospace; letter-spacing: .06em; color: var(--muted); }
+.inset.on .insetnr { color: var(--accent); }
+.inset input[type=range] { min-width: 50px; width: 60px; }
+.inset input[type=number] { width: 4.5ch; }
+.inset .numctl { gap: 4px; }
+.insets .param { gap: 8px; }
+.insethead { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.insetname { flex: 1; min-width: 0; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--text); padding: 2px 6px; font: inherit; font-size: 12px; }
+.insetname:hover, .insetname:focus { border-color: var(--line); background: var(--bg); }
+.insetname::placeholder { color: var(--muted); opacity: .6; }
+input.memnum[inputmode] { width: 4.5ch; text-align: center; font-variant-numeric: tabular-nums; }
+.fx.group.wide .kpages { gap: 10px; }
+/* SYSTEM: labels op één lijn, smallere INPUT SET-keuze, set-kaart met keuzelijst + knop */
+.sysg .param { grid-template-columns: max-content minmax(0, 1fr); }
+.sysg .param label { white-space: nowrap; }
+.insel .param { grid-template-columns: max-content auto; justify-content: start; }
+.insel .dd { min-width: 220px; width: auto; }
+.insetbody { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.insetbody .knob.keuze { min-width: 0; }
+.kkeuzes.row { flex-direction: row; gap: 2px; }
+/* balanskolom rekt mee met de takken i.p.v. ze hoger te maken */
+.baltrack { flex: 1 1 0; min-height: 60px; }
+input.bal { height: auto; min-height: 0; }
+/* MASTER bij een smal scherm: klein, rechts bovenaan naast het structuurlabel */
+.chainwrap { position: relative; }
+.chainwrap.narrow .mstile { position: absolute; top: 0; right: 0; min-height: 0; flex-direction: row; align-items: center; gap: 10px; padding: 3px 10px; margin: 0; }
+.kkeuzes.row .kopt { --kc: var(--accent); }
+.mem { touch-action: none; }
+.mem.lifted { background: var(--panel2); box-shadow: 0 6px 18px rgba(0,0,0,.5), inset 3px 0 var(--accent); border-radius: 6px; opacity: .95; }
+.memgap { border: 1px dashed var(--accent); border-radius: 6px; margin: 1px 4px; }
+.memsendall { position: sticky; top: 0; z-index: 5; display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  margin: 0 0 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.memsendall .dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.memsendall .small { white-space: nowrap; }
+.memsendall .btn { width: 100%; }
 
 /* Support-menu rechts in de kopbalk */
 details.support { margin-left: auto; }

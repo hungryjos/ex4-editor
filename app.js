@@ -14,11 +14,11 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 
-const state = { srMode: null, mapping: null, dump: null, raw: null, fileName: '', mem: 1, midi: null, out: null, input: null,
+const state = { fxColor: localStorage.getItem('fxkleur') !== '0', sys: null, cmp: null, srMode: null, mapping: null, dump: null, raw: null, fileName: '', mem: 1, midi: null, out: null, input: null,
   live: false, liveSent: null, liveCount: 0, view: 'memory',
   ex4ch: +(localStorage.getItem('ex4ch') || 1) };
 const SEND_PAUSE_MS = 50;
-const VERSIE = '11 Dec 2026'; // zichtbaar in de kop: oude pagina = niet herladen
+const VERSIE = '15 Dec 2026'; // zichtbaar in de kop: oude pagina = niet herladen
 const FX_LABEL = ['FX1', 'FX2', 'FX3', 'FX4'];
 
 function status(msg, kind = '') {
@@ -50,12 +50,15 @@ async function init() {
   $('#live').addEventListener('click', toggleLive);
   $('#store').addEventListener('click', confirmStore);
   $('#store-to').addEventListener('input', fillStoreBody);
+  $('#tab-memory').addEventListener('click', () => { state.view = 'memory'; render(); });
+  $('#view-system').addEventListener('click', () => { $('details.meer').open = false; openSystem(); });
   $('#ex4ch').value = state.ex4ch;
   $('#ex4ch').addEventListener('change', (e) => { state.ex4ch = Math.min(16, Math.max(1, +e.target.value || 1)); e.target.value = state.ex4ch; localStorage.setItem('ex4ch', state.ex4ch); });
-  for (const id of ['#save', '#read', '#receive', '#live']) $(id).addEventListener('click', () => { $('details.meer').open = false; });
+  for (const id of ['#save', '#read', '#receive', '#live', '#sysbackup']) $(id).addEventListener('click', () => { $('details.meer').open = false; });
   $('#read-from').addEventListener('input', fillReadBody);
   $('#read-to').addEventListener('input', fillReadBody);
   $('#save').addEventListener('click', saveSyx);
+  $('#sysbackup').addEventListener('click', saveSystem);
   // ?file=../dumps/xxx.syx laadt meteen een dump van de lokale server
   const f = new URLSearchParams(location.search).get('file');
   if (f) {
@@ -86,9 +89,13 @@ function loadBytes(bytes, name) {
 // ---------- weergave ----------
 function render() {
   if (state.live) liveSend();
+  closeDrop();
+  const tab = state.view === 'compare' ? 'memory' : state.view;
+  for (const b of document.querySelectorAll('.tabs [data-view]')) b.setAttribute('aria-current', b.dataset.view === tab ? 'page' : 'false');
   renderMemList();
   renderEditor();
   renderChanges();
+  fitMaster();
 }
 
 function memChanged(n) {
@@ -97,21 +104,87 @@ function memChanged(n) {
   return state.dump.changes().some((c) => c.addr >= lo && c.addr < hi);
 }
 
+const memOrder = (d) => [...new Set([...d.memories(), ...d.named()])].sort((a, b) => a - b);
 function renderMemList() {
   const nav = $('#memlist');
   nav.replaceChildren();
   if (!state.dump) return;
   const d = state.dump, full = d.memories();
-  for (const n of [...new Set([...full, ...d.named()])].sort((a, b) => a - b)) {
-    nav.append(el('button', {
+  // bovenaan de lijst: alle gewijzigde memories (met een stip) samen versturen
+  const changed = changedMems(d);
+  if (changed.length >= 2) nav.append(el('div', { class: 'memsendall' },
+    el('span', { class: 'small' }, el('span', { class: 'dot', 'aria-hidden': 'true' }), `${changed.length} memories changed`),
+    sendAllButton(!!state.out)));
+  for (const n of memOrder(d)) {
+    const b = el('button', {
       class: 'mem' + (n === state.mem ? ' active' : '') + (memChanged(n) ? ' changed' : '') + (full.includes(n) ? '' : ' notloaded'),
-      onclick: () => selectMemory(n),
-    }, el('span', { class: 'num' }, ex4.memLabel(n)), ex4.getName(d, n).trimEnd()));
+      'data-mem': n, title: n === ex4.TEMP ? '' : 'Click to open, drag to move the memory',
+      onclick: () => { if (Date.now() - memDragEnd < 300) return; selectMemory(n); },
+      onpointerdown: (e) => { if (e.button === 0 && n !== ex4.TEMP) startMemDrag(e, nav, b, n); },
+    }, el('span', { class: 'num' }, ex4.memLabel(n)), ex4.getName(d, n).trimEnd());
+    nav.append(b);
   }
+}
+
+/** Memory in de lijst verslepen: de andere schuiven opzij; loslaten verplaatst ze (nog niet verstuurd). */
+let memDragEnd = 0;
+function startMemDrag(e, nav, b, from) {
+  const y0 = e.clientY, x0 = e.clientX;
+  let gap = null, dy = 0, scrollT = 0;
+  const items = () => [...nav.querySelectorAll('.mem')].filter((x) => x !== b);
+  const begin = () => {
+    const r = b.getBoundingClientRect();
+    dy = y0 - r.top;
+    gap = el('div', { class: 'memgap', style: `height:${r.height}px` });
+    b.before(gap);
+    Object.assign(b.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, zIndex: 70, pointerEvents: 'none' });
+    b.classList.add('lifted');
+  };
+  const place = (y) => {
+    const next = items().find((x) => x.dataset.mem != ex4.TEMP && (() => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; })());
+    if (next ? gap.nextElementSibling !== next : gap !== nav.lastElementChild) (next ? next.before(gap) : nav.append(gap));
+  };
+  const onMove = (ev) => {
+    if (!gap) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return; begin(); }
+    b.style.top = `${ev.clientY - dy}px`;
+    // automatisch scrollen bij de rand van de lijst
+    const nr = nav.getBoundingClientRect();
+    clearInterval(scrollT);
+    const edge = ev.clientY < nr.top + 30 ? -12 : ev.clientY > nr.bottom - 30 ? 12 : 0;
+    if (edge) scrollT = setInterval(() => { nav.scrollTop += edge; place(ev.clientY); }, 30);
+    place(ev.clientY);
+  };
+  const onUp = async () => {
+    document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp);
+    clearInterval(scrollT);
+    if (!gap) return; // gewone klik
+    memDragEnd = Date.now();
+    // nieuwe volgorde zoals op het scherm; de plaats van de lege plek wordt de nieuwe memory
+    const seq = [...nav.children].filter((x) => x !== b && (x === gap || x.classList.contains('mem')))
+      .map((x) => (x === gap ? from : +x.dataset.mem)).filter((k) => k !== ex4.TEMP);
+    const slots = [...seq].sort((x, y) => x - y);
+    const to = slots[seq.indexOf(from)];
+    render();
+    if (to === from) return;
+    try {
+      const lo = Math.min(from, to), hi = Math.max(from, to);
+      for (let k = lo; k <= hi; k++) { status(`Reading memories before moving: ${ex4.memLabel(k)}…`, 'busy'); await ensureLoaded(k); }
+      ex4.moveMemory(state.dump, from, to);
+      state.mem = to;
+      const [a, z] = to > from ? [from + 1, to] : [to, from - 1];
+      status(`${ex4.memLabel(from)} is now at ${ex4.memLabel(to)}; ${a === z ? ex4.memLabel(a) : `${ex4.memLabel(a)}–${ex4.memLabel(z)}`} moved one place ${to > from ? 'up' : 'down'}. ` +
+        `Not sent yet: use “All to EX-4…” at the top of the list.`, 'ok');
+    } catch (err) { status(err.message, 'err'); }
+    render();
+  };
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
 }
 
 function renderEditor() {
   const sec = $('#editor');
+  if (state.view === 'compare' && state.dump && state.cmp) { renderCompare(sec); return; }
+  if (state.view === 'system') { renderSystem(sec); return; }
   if (!state.dump || state.mem == null) { if (EMPTY_HTML != null) sec.innerHTML = EMPTY_HTML; return; }
   const d = state.dump, n = state.mem, m = state.mapping;
   if (!d.memories().includes(n)) {
@@ -121,26 +194,98 @@ function renderEditor() {
   }
   alignChain(d, n);
   const canSend = !!state.out && n !== ex4.TEMP;
-  fill(sec,
-    el('div', { class: 'memhead' },
-      el('span', { class: 'num big' }, ex4.memLabel(n)),
+  fill(sec, playScreen(d, n, canSend), chainRow(d, n, m), blockDetail(d, n, m), settingsBar(d, n));
+}
+
+/** Speelscherm bovenaan: memory, naam, de belangrijkste MASTER-waarden en vorige/volgende. */
+function playScreen(d, n, canSend) {
+  const order = memOrder(d), k = order.indexOf(n);
+  const prev = order[k - 1], next = order[k + 1];
+  const master = memGroups().find((g) => g.title === 'MASTER')?.specs ?? [];
+  const sum = ['BPM', 'KEY', 'MEM LEVEL'].map((nm) => master.find((s) => s.name === nm)).filter(Boolean)
+    .map((s) => `${s.name} ${fmtValue(s, ex4.readField(d, n, s))}`).join(' · ');
+  return el('section', { class: 'play', 'aria-label': 'Play screen' },
+    el('button', { class: 'pnav', 'aria-label': 'Previous memory', disabled: prev == null, onclick: () => selectMemory(prev) }, '‹'),
+    el('span', { class: 'pnum' }, ex4.memLabel(n)),
+    el('div', { class: 'pmid' },
       el('input', {
         class: 'name', maxlength: 16, value: ex4.getName(d, n).trimEnd(), spellcheck: 'false',
         'aria-label': 'Memory name',
         onchange: (e) => { ex4.setName(d, n, e.target.value); render(); },
       }),
-      el('span', { class: 'grow' }),
-      n === ex4.TEMP ? null : el('button', { id: 'send', class: 'btn warn', disabled: !canSend, onclick: confirmSend,
-        title: canSend ? '' : 'Connect MIDI first' }, 'Send to EX-4…')),
-    chainRow(d, n, m),
-    favBar(),
-    el('h2', { class: 'section' }, 'Memory settings'),
-    el('p', { class: 'small muted' }, 'Change the order of the effects by dragging the blocks above. ',
-      'For ASSIGN, PREF lives in the SYSTEM area: if it is set to SYSTEM, the pedal uses the ASSIGN values from SYSTEM, not these.'),
-    el('div', { class: 'fxgrid' }, memGroups().filter((g) => !(g.title === 'S/R' && srOn(d, n))).map((g) => el('div', { class: 'fx group' },
-      el('div', { class: 'fxhead' }, el('span', { class: 'fxlabel' }, g.title === 'S/R' ? 'SEND/RETURN (effects loop)' : g.title)),
-      el('div', { class: 'params' }, g.specs.map((s) => fieldRow(d, n, s, g.specs)), g.title === 'S/R' ? srExtra(d, n) : null)))),
-  );
+      sum ? el('button', { class: 'psum', title: 'Show MASTER settings', onclick: () => openPanel('MASTER') }, sum) : null),
+    el('button', { class: 'pnav', 'aria-label': 'Next memory', disabled: next == null, onclick: () => selectMemory(next) }, '›'),
+    el('span', { class: 'grow' }),
+    n === ex4.TEMP ? null : el('button', { class: 'btn', onclick: () => openMemTool(n),
+      title: 'Copy this memory to another one, swap it with another one or compare them' }, 'Copy / compare…'),
+    n === ex4.TEMP ? null : el('button', { id: 'send', class: 'btn warn', disabled: !canSend, onclick: confirmSend,
+      title: canSend ? '' : 'Connect MIDI first' }, 'Send to EX-4…'));
+}
+
+/** NS1/NS2/FV PLACE: kiezen verplaatst het blok ook in de CHAIN, zoals het pedaal. */
+/** STRUCTURE kiezen; vanuit SERIAL1 herschikt dit de chain en zet het NS1/NS2/FV terug, zoals het pedaal. */
+function structureRow(d, n, s) {
+  const cur = ex4.getStructure(d, n);
+  return el('div', { class: 'param' }, el('label', { title: s.status || '' }, s.name),
+    dropMenu({ cls: 'wide', label: cur == null ? 'unknown' : ex4.STRUCTURES[cur],
+      title: 'Coming from SERIAL1, the pedal puts the chain in a fixed order and resets NS1/NS2/FV to their default position',
+      items: ex4.STRUCTURES.map((v, k) => ({ value: k, label: v, active: k === cur })),
+      pick: (k) => {
+        try {
+          const reset = cur === 0 && k !== 0;
+          ex4.setStructure(d, n, k, state.srMode == null ? true : state.srMode === 1);
+          status(`STRUCTURE: ${ex4.STRUCTURES[k]}${reset ? ' — chain and NS/FV positions rearranged the way the pedal does it' : ''} (not sent yet).`, 'ok');
+        } catch (err) { status(err.message, 'err'); }
+        render();
+      } }));
+}
+/** Leesbare PLACE: „na FX3 (DELAY)”, „vooraan (INPUT)” … */
+function placeLabel(d, n, p) {
+  if (p >= 1 && p <= 4) {
+    let t = ''; try { t = ` (${ex4.typeName(state.mapping, ex4.getFx(d, n, p - 1).type)})`; } catch { /* geen type */ }
+    return `after FX${p}${t}`;
+  }
+  return { 0: 'first (INPUT)', 5: 'after S/R (SEND/RETURN)', 6: 'after DIV(A)', 7: 'after DIV(B)', 8: 'after MIX', 9: 'last (OUTPUT)' }[p] ?? `unknown (${p})`;
+}
+function placeRow(d, n, s) {
+  const key = s.name.replace(' PLACE', ''), id = ex4.PLACE_IDS[key], cur = ex4.placeOf(d, n, id);
+  const serial1 = structure(d, n) === 0;
+  const label = el('label', { title: s.status || '' }, s.name);
+  if (key === 'NS2' && serial1)
+    return el('div', { class: 'param' }, label, el('span', { class: 'ro', title: 'As on the pedal: NS2 can only be set when STRUCTURE is not SERIAL1.' },
+      `${placeLabel(d, n, cur)} · inactive with SERIAL1`));
+  const allowed = ex4.PLACE_VALUES.map((v, k) => ({ v, k })).filter(({ k }) => !(serial1 && k >= 6 && k <= 8));
+  return el('div', { class: 'param' }, label, dropMenu({ cls: 'wide', label: placeLabel(d, n, cur),
+    title: 'Position in the chain; the block moves along in the chain row above',
+    items: allowed.map(({ k }) => ({ value: k, label: placeLabel(d, n, k), active: k === cur })),
+    pick: (v) => { try { ex4.setPlace(d, n, id, v); } catch (err) { status(err.message, 'err'); } render(); } }));
+}
+
+/** Overige instellingen als knoppen onderaan; één paneel tegelijk open. */
+function settingsBar(d, n) {
+  const groups = memGroups().filter((g) => !CHAIN_GROUPS.includes(g.title));
+  const pick = (re) => groups.filter((g) => re.test(g.title));
+  const card = (g) => el('div', { class: 'fx group' },
+    el('div', { class: 'fxhead' }, el('span', { class: 'fxlabel' }, g.title)),
+    el('div', { class: 'params' }, g.specs.map((s) => (s.name === 'STRUCTURE' ? structureRow(d, n, s)
+      : ex4.PLACE_IDS[s.name.replace(' PLACE', '')] ? placeRow(d, n, s) : fieldRow(d, n, s, g.specs)))));
+  const grid = (gs, note) => [note ? el('p', { class: 'small muted' }, note) : null, el('div', { class: 'fxgrid' }, gs.map(card))];
+  const panels = [
+    { key: 'MASTER', body: () => grid(pick(/^MASTER$/)) },
+    { key: 'ROUTING', body: () => grid(pick(/^ROUTING$/), 'Drag the blocks in the chain to change the order. You can also set the position of NS1, NS2 and FV here; the block moves along in the chain.') },
+    { key: 'ASSIGN 1–8', body: () => grid(pick(/^ASSIGN /),
+      'PREF is in the SYSTEM area: when it is set to SYSTEM, the pedal uses the ASSIGN values from SYSTEM instead of these.') },
+    { key: 'MEMORY MIDI', body: () => grid(pick(/^MEMORY MIDI /)) },
+    { key: 'Favorites', label: `Favorites (${loadFavs().length})`, body: () => favBar() },
+  ];
+  const known = /^(MASTER|ROUTING|MIXER|ASSIGN |MEMORY MIDI )/;
+  const rest = groups.filter((g) => !known.test(g.title));
+  if (rest.length) panels.push({ key: 'Other', body: () => grid(rest) });
+  const open = panels.find((p) => p.key === state.panel);
+  return el('section', { class: 'settings', 'aria-label': 'Other settings' },
+    el('div', { class: 'pills' }, panels.map((p) => el('button', { class: 'pill', 'aria-expanded': p === open ? 'true' : 'false',
+      onclick: () => { state.panel = p === open ? null : p.key; render(); } }, p.label ?? p.key))),
+    open ? el('div', { class: 'panel' }, open.body()) : null);
 }
 
 /** Sleepicoon (vier pijlen) rechtsboven in een blok; slepen aan dit icoon of aan de kop verplaatst het blok. */
@@ -153,58 +298,527 @@ function moveHandle() {
   return h;
 }
 
+// ---------- SYSTEM-instellingen (lezen en, met een verbinding, per veld schrijven) ----------
+async function openSystem() {
+  state.view = 'system';
+  render();
+  if (state.out && state.input) await readSystem();
+}
+async function readSystem() {
+  try {
+    const parts = await queue(() => readBlocks(ex4.systemRequests(), (k) => status(`Reading SYSTEM: ${k + 1}/15`, 'busy')));
+    state.sys = new ex4.Dump(Uint8Array.from(parts.flat()));
+    state.srMode = state.sys.get(ex4.SR_MODE_ADDR) ?? state.srMode;
+    status('SYSTEM read from the pedal.', 'ok');
+  } catch (err) { status(`Reading SYSTEM: ${err.message}`, 'err'); }
+  render();
+}
+/** SYSTEM-byte: van het pedaal gelezen, anders uit een geopende volledige back-up. */
+const sysGet = (a) => state.sys?.get(a) ?? state.dump?.get(a);
+
+function renderSystem(sec) {
+  const has = sysGet(ex4.SYSTEM_BLOCKS[0].addr) !== undefined;
+  const live = !!(state.out && state.input && state.sys); // schrijven kan alleen met een verbinding en na het lezen
+  const ro = (f) => el('div', { class: 'param' }, el('label', { title: f.status }, f.name, f.status.startsWith('confirmed') ? null : el('sup', {}, '?')),
+    el('span', { class: 'ro' }, sysGet(f.addr) === undefined ? '–' : fmtValue(f, ex4.sysRead(f, sysGet))));
+  const row = (g, f) => {
+    const raw = sysVal(f);
+    if (!live || g.readonly || f.readonly || raw === undefined) return ro(f);
+    if (f.ui.kind === 'memnum') return memnumRow(f, raw);
+    return paramRow(f, raw, (v) => queueSysWrite(f, v));
+  };
+  const knob = (g, f, name) => {
+    const raw = sysVal(f), spec = { ...f, name, key: `${g.title} ${f.name}` };
+    if (!live || raw === undefined) return el('div', { class: 'knob wide' }, ro(spec));
+    return knobCell(spec, raw, (v) => queueSysWrite(f, v));
+  };
+  const head = (g) => el('div', { class: 'fxhead' }, el('span', { class: 'fxlabel' }, g.title));
+  const group = (g) => {
+    if (/^GLOBAL EQ SET/.test(g.title)) {
+      // per band: LOW (CUT, GAIN) · MID (FREQ, Q, GAIN) · HIGH (GAIN, CUT) · LEVEL
+      const F = (nm) => g.fields.find((f) => f.name === nm);
+      const band = (title, list) => el('div', { class: 'kpage' }, el('div', { class: 'kpnr' }, title),
+        el('div', { class: 'kprow' }, list.map(([nm, short]) => knob(g, F(nm), short))));
+      return el('div', { class: 'fx group wide' }, head(g), el('div', { class: 'kpages' },
+        band('LOW', [['LOW CUT', 'CUT'], ['LOW GAIN', 'GAIN']]),
+        band('MID', [['MID FREQ', 'FREQ'], ['MID Q', 'Q'], ['MID GAIN', 'GAIN']]),
+        band('HIGH', [['HIGH GAIN', 'GAIN'], ['HIGH CUT', 'CUT']]),
+        band('LEVEL', [['LEVEL', 'LEVEL']])));
+    }
+    if (g.title !== 'INPUT SETTING') return el('div', { class: 'fx group sysg' }, head(g), el('div', { class: 'params' }, g.fields.map((f) => row(g, f))));
+    // INPUT SETTING als tabel: per set een eigen naam (alleen in de editor), het type en de gain; de actieve set licht op
+    const names = inputNames(), lab = (k) => `SET${k + 1}${names[k] ? ` · ${names[k]}` : ''}`;
+    const sel0 = g.fields.find((f) => f.name === 'INPUT SET'), sel = { ...sel0, values: sel0.values.map((_, k) => lab(k)) };
+    const cur = sysVal(sel);
+    const sets = Array.from({ length: 10 }, (_, k) => g.fields.filter((f) => f.set === k + 1));
+    return el('div', { class: 'fx group wide' }, head(g),
+      el('div', { class: 'params insel' }, row(g, sel)),
+      el('div', { class: 'insets' }, sets.map((fs, k) => el('div', { class: 'inset' + (cur === k ? ' on' : '') },
+        el('div', { class: 'insethead' }, el('span', { class: 'insetnr' }, `SET${k + 1}`),
+          el('input', { class: 'insetname', value: names[k] || '', placeholder: 'your name, e.g. Strat', maxlength: 24,
+            'aria-label': `Name for SET${k + 1} (editor only)`, title: 'Stored in the editor only, not on the pedal',
+            onchange: (e) => { const nm = inputNames(); nm[k] = e.target.value.trim(); localStorage.setItem('ex4inputnamen', JSON.stringify(nm)); render(); } })),
+        el('div', { class: 'insetbody' }, fs.map((f) => knob(g, f, f.name.replace(/^SET\d+ /, ''))))))));
+  };
+  fill(sec,
+    el('div', { class: 'memhead' },
+      el('span', { class: 'num big' }, 'SYSTEM'),
+      el('span', { class: 'muted' }, 'Settings for all memories'),
+      el('span', { class: 'grow' }),
+      el('button', { class: 'btn', disabled: !(state.out && state.input), onclick: readSystem }, 'Read again'),
+      el('button', { class: 'btn', onclick: () => { state.view = 'memory'; render(); } }, 'Back')),
+    el('p', { class: 'small muted' }, !has
+      ? (state.out ? 'Reading…' : 'Connect MIDI to read the SYSTEM settings, or open a full backup (.syx with SYSTEM).')
+      : live ? 'After you confirm, each change goes straight to the pedal as one message; the editor then reads the value back. A ? = assumed. MIDI and ASSIGN PREF are read-only.'
+        : 'Read-only (from a backup). Connect MIDI to change these settings. A ? = assumed.'),
+    has ? el('div', { class: 'fxgrid' },
+      el('div', { class: 'fx group' }, el('div', { class: 'fxhead' }, el('span', { class: 'fxlabel' }, 'SEND/RETURN')), srModeRow()),
+      ex4.SYSTEM_GROUPS.map(group)) : null,
+  );
+}
+/** MEM EXTENT: U001-U128 of P001-P128. */
+function memnumRow(f, raw) {
+  const bank = raw >= 128 ? 1 : 0, nr = bank ? raw - 127 : raw + 1;
+  const set = (b, k) => confirmSysWrite(f, b ? 127 + k : k - 1);
+  const num = el('input', { type: 'text', inputmode: 'numeric', class: 'memnum', maxlength: 3, value: String(nr).padStart(3, '0'), 'aria-label': `${f.name} number`,
+    onchange: (e) => set(bank, Math.min(128, Math.max(1, parseInt(e.target.value, 10) || 1))) });
+  return el('div', { class: 'param' }, el('label', { title: f.status }, f.name),
+    el('span', { class: 'numctl' }, el('span', { class: 'kkeuzes row', role: 'radiogroup', 'aria-label': `${f.name} bank` },
+      [['U', 'User'], ['P', 'Preset']].map(([k, t], b) => el('button', { class: 'kopt' + (b === bank ? ' aan' : ''), role: 'radio', 'aria-checked': b === bank ? 'true' : 'false',
+        title: t, onclick: () => set(b, nr) }, el('span', { class: 'klamp' }), k))), num));
+}
+/** Eigen namen voor INPUT SET 1-10 (alleen in deze browser). */
+function inputNames() {
+  try { const a = JSON.parse(localStorage.getItem('ex4inputnamen') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
+}
+/** Een SYSTEM-wijziging die nog op bevestiging wacht: de editor toont ze al, het pedaal nog niet. */
+let sysPend = null, sysTimer = 0;
+const sysVal = (f) => (sysPend && sysPend.f.addr === f.addr ? sysPend.v : ex4.sysRead(f, sysGet));
+/** Wijziging klaarzetten; na een korte pauze (draaien, scrollen) volgt één bevestiging met de laatste waarde. */
+function queueSysWrite(f, v) {
+  sysPend = { f, v };
+  clearTimeout(sysTimer);
+  const wait = f.ui.kind === 'num' || f.ui.table ? 700 : 0;
+  sysTimer = setTimeout(() => confirmSysWrite(f, v), wait);
+}
+/** Eén SYSTEM-veld naar het pedaal: eerst de bytes tonen en laten bevestigen, dan sturen en teruglezen. */
+function confirmSysWrite(f, v) {
+  const old = ex4.sysRead(f, sysGet);
+  if (old === v || $('#confirm').open) { if (old === v) sysPend = null; render(); return; }
+  let m;
+  try { m = ex4.sysWriteMessage(f, v); } catch (err) { status(err.message, 'err'); return; }
+  const guess = !f.status.startsWith('confirmed');
+  fill($('#confirm-body'),
+    el('p', {}, el('b', {}, f.name), ': ', fmtValue(f, old), ' → ', el('b', {}, fmtValue(f, v))),
+    el('p', { class: 'small' }, 'This is a system setting: it applies at once to ', el('b', {}, 'all memories'), '.'),
+    guess ? el('p', { class: 'small warntext' }, 'The address of this setting is still assumed. After sending, check on the pedal that the right setting changed.') : null,
+    el('p', { class: 'small' }, 'One message to ', state.out.name, ', then the editor reads the value back:'),
+    el('code', { class: 'hex' }, ex4.hex(m.msg).toUpperCase()));
+  const dlg = $('#confirm'), h = dlg.querySelector('h2'), titel = h.textContent;
+  h.textContent = 'Change SYSTEM setting on the pedal?';
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener('close', async () => {
+    h.textContent = titel;
+    sysPend = null;
+    if (dlg.returnValue !== 'ok') { status(`${f.name}: cancelled. Nothing was sent.`); render(); return; }
+    try {
+      state.out.send(m.msg);
+      await new Promise((r) => setTimeout(r, 300));
+      const len = m.data.length, back = await queue(() => request({ addr: f.addr, len, msg: ex4.buildRQ1(f.addr, len) }));
+      back.slice(11, 11 + len).forEach((b, k) => state.sys.set(f.addr + k, b));
+      const now = ex4.sysRead(f, sysGet);
+      status(now === v ? `${f.name} is now ${fmtValue(f, v)}.` : `${f.name}: the pedal did not take the change (reads ${fmtValue(f, now)}).`, now === v ? 'ok' : 'err');
+    } catch (err) { status(`${f.name}: ${err.message}`, 'err'); }
+    render();
+  }, { once: true });
+}
+
+// ---------- memories kopiëren, wisselen, vergelijken ----------
+const CMP_ACTIONS = {
+  copy: { label: 'Copy to', ok: 'Copy', help: 'Writes this whole memory (name included) over the chosen memory.' },
+  swap: { label: 'Swap with', ok: 'Swap', help: 'The two memories trade places.' },
+  compare: { label: 'Compare with', ok: 'Compare', help: 'Shows every setting that differs. Nothing changes.' },
+};
+function openMemTool(n) {
+  let action = 'compare';
+  const target = el('input', { type: 'number', min: 1, max: 128, value: n === 128 ? 127 : n + 1, class: 'memnum', id: 'memtool-target' });
+  const help = el('p', { class: 'small muted' });
+  const okBtn = $('#memtool-ok');
+  const sync = () => { help.textContent = CMP_ACTIONS[action].help; okBtn.textContent = CMP_ACTIONS[action].ok; };
+  fill($('#memtool-body'),
+    el('div', { class: 'row left' },
+      el('span', {}, el('b', {}, ex4.memLabel(n)), ` („${ex4.getName(state.dump, n).trimEnd()}”)`)),
+    el('div', { class: 'row left' }, Object.entries(CMP_ACTIONS).map(([k, a]) => el('label', {},
+      el('input', { type: 'radio', name: 'memtool-act', value: k, checked: k === action,
+        onchange: () => { action = k; sync(); } }), ' ', a.label))),
+    el('div', { class: 'row left' }, el('label', {}, 'U', target)),
+    help,
+    el('p', { class: 'small' }, 'Copy and swap only change the editor. Then send each changed memory ',
+      'yourself with “Send to EX-4”.'),
+  );
+  sync();
+  const dlg = $('#memtool');
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener('close', async () => {
+    if (dlg.returnValue !== 'ok') return;
+    const t = +target.value;
+    if (!(t >= 1 && t <= 128) || t === n) { status('Pick another memory (U001–U128).', 'err'); return; }
+    try {
+      await ensureLoaded(n); await ensureLoaded(t); // beide vers van het pedaal
+      const d = state.dump;
+      if (action === 'compare') { state.cmp = { a: n, b: t }; state.view = 'compare'; render(); return; }
+      if (action === 'copy') {
+        if (memChanged(t) && !confirm(`${ex4.memLabel(t)} has unsent changes. Overwrite anyway?`)) return;
+        ex4.copyMemory(d, n, t);
+        state.mem = t;
+        status(`${ex4.memLabel(n)} copied to ${ex4.memLabel(t)} (not sent yet: click “Send to EX-4”).`, 'ok');
+      } else {
+        ex4.swapMemories(d, n, t);
+        status(`${ex4.memLabel(n)} and ${ex4.memLabel(t)} swapped (not sent yet: send both with “Send to EX-4”).`, 'ok');
+      }
+      render();
+    } catch (err) { status(err.message, 'err'); }
+  }, { once: true });
+}
+
+/** Memory t volledig in de dump. Met een verbinding en zonder niet-verstuurde wijzigingen wordt ze altijd opnieuw
+ *  van het pedaal gelezen (alleen leesverzoeken), zodat kopiëren/wisselen nooit met een verouderde inhoud of naam werkt. */
+async function ensureLoaded(t) {
+  const connected = state.out && state.input;
+  if (state.dump.memories().includes(t) && (!connected || memChanged(t))) return;
+  if (!state.out || !state.input) throw new Error(`${ex4.memLabel(t)} is not loaded. Connect MIDI or open a .syx with that memory.`);
+  await queue(async () => {
+    const parts = await readBlocks(ex4.memoryRequests(t, t), (k) => { if (k === 0) status(`Reading ${ex4.memLabel(t)}…`, 'busy'); });
+    state.dump.merge(Uint8Array.from(parts.flat()));
+  });
+}
+
+/** Waarde zoals de editor ze toont. */
+function fmtValue(s, raw) {
+  if (raw === undefined) return '–';
+  const u = s.ui || {};
+  if (u.kind === 'bool') return raw ? 'ON' : 'OFF';
+  if (u.kind === 'memnum') return raw < 128 ? ex4.memLabel(raw + 1) : `P${String(raw - 127).padStart(3, '0')}`;
+  if (u.kind === 'cc') return raw === 0 ? 'OFF' : `CC#${raw}`;
+  if (u.kind === 'raw') return String(raw);
+  if (u.kind === 'list') return ex4.listChoices(s, state.mapping).find((c) => c.index === raw)?.label ?? `? (${raw})`;
+  if (u.kind === 'num') {
+    if (u.off !== undefined && raw === u.off) return 'OFF';
+    const note = ex4.noteChoices(s, state.mapping).find((c) => c.raw === raw);
+    if (note) return `BPM ${note.label}`;
+    return `${ex4.rawToDisplay(s, raw)}${u.unit ? ' ' + u.unit : ''}`;
+  }
+  return String(raw);
+}
+
+const CHAIN_NAMES = ['', 'FX1', 'FX2', 'FX3', 'FX4', 'NS1', 'NS2', 'FV', 'S/R', 'DIV', 'DIV', 'MIX'];
+/** Verschillen tussen memories a en b: [{group, name, va, vb}] en het aantal bytes dat verschilt. */
+function compareRows(d, a, b) {
+  const rows = [], m = state.mapping;
+  const push = (group, name, va, vb) => { if (va !== vb) rows.push({ group, name, va, vb }); };
+  push('', 'Name', ex4.getName(d, a).trimEnd(), ex4.getName(d, b).trimEnd());
+  const chain = (n) => { try { return ex4.chainList(d, n).map((x) => CHAIN_NAMES[x] || x).join(' → '); } catch { return '?'; } };
+  push('', 'Order (chain)', chain(a), chain(b));
+  for (let i = 0; i < 4; i++) {
+    const fa = ex4.getFx(d, a, i), fb = ex4.getFx(d, b, i), g = FX_LABEL[i];
+    push(g, 'ON/OFF', fa.on ? 'ON' : 'OFF', fb.on ? 'ON' : 'OFF');
+    if (fa.type !== fb.type) { push(g, 'type', ex4.typeName(m, fa.type), ex4.typeName(m, fb.type)); continue; }
+    const specs = ex4.visibleSpecs(d, a, i, ex4.paramSpecs(m, fa.type)) || [];
+    for (const s of specs) push(`${g} ${ex4.typeName(m, fa.type)}`, s.name, fmtValue(s, ex4.readRaw(d, a, i, s)), fmtValue(s, ex4.readRaw(d, b, i, s)));
+  }
+  for (const grp of memGroups())
+    for (const s of grp.specs) push(grp.title, s.name, fmtValue(s, ex4.readField(d, a, s)), fmtValue(s, ex4.readField(d, b, s)));
+  return { rows, bytes: ex4.memDiffOffsets(d, a, b).length };
+}
+
+function renderCompare(sec) {
+  const d = state.dump, { a, b } = state.cmp;
+  const back = () => { state.view = 'memory'; render(); };
+  let res;
+  try { res = compareRows(d, a, b); } catch (err) { fill(sec, el('p', { class: 'err' }, err.message), el('button', { class: 'btn', onclick: back }, 'Back')); return; }
+  const name = (n) => `${ex4.memLabel(n)} ${ex4.getName(d, n).trimEnd()}`;
+  let last = null;
+  fill(sec,
+    el('div', { class: 'memhead' },
+      el('span', { class: 'num big' }, 'Comparison'),
+      el('span', {}, el('b', {}, name(a)), '  ↔  ', el('b', {}, name(b))),
+      el('span', { class: 'grow' }),
+      el('button', { class: 'btn', onclick: () => { state.cmp = { a: b, b: a }; render(); } }, 'Swap sides'),
+      el('button', { class: 'btn', onclick: back }, `Back to ${ex4.memLabel(state.mem)}`)),
+    el('p', { class: 'small muted' }, res.rows.length
+      ? `${res.rows.length} settings differ (${res.bytes} bytes). When the effect type differs, that effect's parameters are not compared.`
+      : res.bytes ? `No visible differences; ${res.bytes} bytes differ in parts the editor does not show (yet).` : 'The memories are identical.'),
+    res.rows.length ? el('table', { class: 'cmp' },
+      el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, ''), el('th', {}, ex4.memLabel(a)), el('th', {}, ex4.memLabel(b)))),
+      el('tbody', {}, res.rows.map((r) => {
+        const head = r.group !== last; last = r.group;
+        return el('tr', { class: head ? 'first' : '' }, el('td', { class: 'muted' }, head ? r.group : ''), el('td', {}, r.name),
+          el('td', {}, r.va), el('td', {}, r.vb));
+      }))) : null,
+  );
+}
+
 // ---------- SEND/RETURN als blok in de effectrij ----------
 const srGroup = () => memGroups().find((g) => g.title === 'S/R');
 const srSpec = (name) => srGroup()?.specs.find((x) => x.name === name);
 const srOn = (d, n) => { const sw = srSpec('SW'); return !!(sw && ex4.readField(d, n, sw)); };
 
 /** FX1-FX4 in volgorde; staat S/R aan, dan zit het S/R-blok ertussen op zijn plaats in de chain. */
+// ---------- CHAIN als rij tegels (zoals het CHAIN-scherm van het pedaal) + het gekozen blok groot ----------
+const CHAIN_GROUPS = ['NS1', 'NS2', 'FV', 'S/R'];
+const TILE_OF = { 5: 'NS1', 6: 'NS2', 7: 'FV', 8: 'S/R' };
+const grpOn = (d, n, title) => {
+  const sw = memGroups().find((g) => g.title === title)?.specs.find((x) => x.name === 'SW');
+  return sw ? !!ex4.readField(d, n, sw) : true;
+};
+/** Aan/uit-zetter voor een blok in de chain (FX1-4, NS1, NS2, S/R); null als het blok geen schakelaar heeft (FV). */
+function blockSetter(d, n, key) {
+  const fx = FX_LABEL.indexOf(key);
+  if (fx >= 0) return (v) => ex4.setFxOn(d, n, fx, v);
+  const sw = memGroups().find((g) => g.title === key)?.specs.find((x) => x.name === 'SW');
+  return sw ? (v) => { try { ex4.writeField(d, n, sw, v ? 1 : 0); } catch (err) { status(err.message, 'err'); } } : null;
+}
+/** Schakelaar AAN/UIT (pil met bolletje); aan licht op in de kleur van het blok. */
+function onSwitch(on, set, extra = {}) {
+  return el('button', { class: 'toggle', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-pressed': on ? 'true' : 'false',
+    onclick: () => set(!on), ...extra }, el('span', { class: 'tlabel' }, on ? 'ON' : 'OFF'));
+}
 function chainRow(d, n, m) {
-  const cards = [0, 1, 2, 3].map((i) => fxCard(d, n, i, m));
-  let place = null;
-  if (srOn(d, n)) { try { place = ex4.srPlace(d, n); } catch { /* CHAIN onleesbaar */ } }
-  if (place != null) cards.splice(place, 0, srCard(d, n, place));
-  const cols = cards.map((c) => (c.dataset.sr != null ? 'minmax(0, .85fr)' : 'minmax(0, 1fr)')).join(' ');
-  return el('div', { class: 'fxgrid chain' + (place != null ? ' withsr' : ''), style: place != null ? `--cols: ${cols}` : '' }, cards);
+  let ids;
+  try { ids = ex4.chainList(d, n).filter((x) => x >= 1 && x <= 8); } catch { ids = [5, 1, 2, 3, 4, 6, 7, 8]; }
+  if (structure(d, n) === 0) ids = ids.filter((x) => x !== 6); // NS2 werkt (en staat op het pedaal) alleen buiten SERIAL1
+  const sel = state.block ?? 'FX1';
+  const tile = (id) => {
+    const fx = id <= 4 ? id - 1 : null, key = fx != null ? FX_LABEL[fx] : TILE_OF[id];
+    const info = fx != null ? ex4.getFx(d, n, fx) : null;
+    const on = info ? info.on : grpOn(d, n, key);
+    const rgb = fx != null ? fxRgb(m, info.type) : key === 'S/R' ? 'var(--accent)' : null;
+    const setOn = blockSetter(d, n, key);
+    const t = el('div', {
+      class: 'tile' + (on ? ' on' : '') + (sel === key ? ' sel' : '') + (fx == null ? ' small' : '') + (rgb ? ' tinted' : ''),
+      style: rgb ? `--fxc: ${rgb}` : null, role: 'button', tabindex: 0, 'aria-pressed': sel === key ? 'true' : 'false',
+      'data-id': id, 'data-fx': fx ?? undefined, 'data-sr': key === 'S/R' ? '' : undefined, 'data-place': id >= 5 && id <= 7 ? id : undefined,
+      title: fx != null ? 'Click to edit, drag to change the order' : 'Click to edit, drag to choose its position in the chain',
+      onclick: () => { if (Date.now() - dragEnd < 300) return; state.block = key; render(); },
+      onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === t) { e.preventDefault(); state.block = key; render(); } },
+      onpointerdown: (e) => { if (e.button === 0 && !e.target.closest('.tsw')) startTileDrag(e, d, n, t, id); },
+    },
+      el('span', { class: 'tiletop' }, el('span', { class: 'grip', 'aria-hidden': 'true' }), el('span', { class: 'slot' }, key),
+        setOn ? el('button', { class: 'tsw', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': `${key} on/off`,
+          title: on ? 'Turn off' : 'Turn on', onclick: (e) => { e.stopPropagation(); setOn(!on); render(); } })
+          : el('span', { class: 'led' })),
+      el('span', { class: 'tname' }, info ? ex4.typeName(m, info.type) : { NS1: 'NOISE SUPP.', NS2: 'NOISE SUPP.', FV: 'FOOT VOLUME', 'S/R': 'EFFECTS LOOP' }[key]));
+    return t;
+  };
+  const st = ex4.getStructure(d, n);
+  let segs = null;
+  if (st != null && st !== 0) { try { segs = ex4.chainSegments(d, n); } catch { segs = null; } }
+  const vis = (l) => l.filter((x) => x >= 1 && x <= 8);
+  const seg = (list, anchor, cls) => el('div', { class: `seg ${cls}`, 'data-anchor': anchor }, list.map(tile));
+  let body;
+  if (!segs) body = [seg(ids, 'head', 'main')];
+  else {
+    const shape = ex4.structureShape(st);
+    body = [
+      seg(vis(segs.pre), 'head', 'pre'),
+      el('span', { class: 'node', title: 'Divider: the signal splits into A and B here' }, 'DIV'),
+      el('div', { class: 'branches' + (shape.merge ? '' : ' open') },
+        el('div', { class: 'brrows' },
+          el('div', { class: 'branch' }, levelBlock(d, n, 'A'), seg(vis(segs.A), 9, 'brA')),
+          el('div', { class: 'branch' }, levelBlock(d, n, 'B'), seg(vis(segs.B), 10, 'brB'))),
+        balanceCol(d, n)),
+      el('div', { class: 'node mixnode', title: shape.merge ? 'Mixer: A and B are combined again here' : 'No mixer: A goes to OUTPUT L, B to OUTPUT R' },
+        el('span', {}, shape.merge ? 'MIX' : 'A→L · B→R'), spreadCtl(d, n)),
+      seg(vis(segs.post), 11, 'post'),
+    ];
+  }
+  return el('div', { class: 'chainwrap' },
+    el('button', { class: 'structchip', title: 'Change STRUCTURE (ROUTING)', onclick: () => openPanel('ROUTING') },
+      st == null ? 'STRUCTURE ?' : ex4.STRUCTURES[st]),
+    el('div', { class: 'chainrow' },
+      el('div', { class: 'chainstrip' + (segs ? ' branched' : ''), role: 'group', 'aria-label': 'CHAIN' },
+        el('span', { class: 'io' }, 'IN'), body, el('span', { class: 'io' }, 'OUT')),
+      masterTile(d, n)));
+}
+// ---------- MIXER in de chain: niveau per tak, balans A/B, SPREAD ----------
+const mixSpec = (name) => memGroups().find((g) => g.title === 'MIXER')?.specs.find((x) => x.name === name);
+/** Schuifje dat tijdens het slepen live schrijft en pas bij loslaten opnieuw tekent. */
+function mixRange(d, n, spec, cls, label, show, extra = {}, center = null) {
+  if (!spec) return null;
+  const v = ex4.readField(d, n, spec), out = el('span', { class: 'mixval' }, show(v));
+  const put = (x) => { r.value = x; ex4.writeField(d, n, spec, x); out.textContent = show(x); r.setAttribute('aria-valuetext', show(x)); };
+  const r = el('input', { type: 'range', class: cls, min: spec.ui.min, max: spec.ui.max, step: 1, value: v, 'aria-label': label,
+    'aria-valuetext': show(v), title: spec.status || '', ...extra,
+    // middenstand: klikt vast binnen 3 stappen van het midden; dubbelklik zet hem terug in het midden
+    oninput: (e) => { let x = +e.target.value; if (center != null && Math.abs(x - center) <= 3) x = center; put(x); },
+    ondblclick: center == null ? undefined : () => { put(center); render(); },
+    onchange: () => render() });
+  if (extra.disabled) out.textContent = show(v);
+  return [r, out];
+}
+/** Blokje A of B vooraan een tak, met het niveau van die tak. */
+function levelBlock(d, n, ab) {
+  const parts = mixRange(d, n, mixSpec(`${ab} LEVEL`), 'lvl', `${ab} LEVEL`, (v) => String(v));
+  return el('div', { class: 'abblk', title: `Level of branch ${ab} (MIXER ${ab} LEVEL)` },
+    el('span', { class: 'abtop' }, el('span', { class: 'abname' }, ab), parts?.[1]), el('span', { class: 'abcap' }, 'LEVEL'), parts?.[0]);
+}
+/** Verticale schuif voor A/B BALANCE: boven = alleen A, onder = alleen B. */
+function balanceCol(d, n) {
+  const ratio = (v) => `${100 - v}:${v}`;
+  const parts = mixRange(d, n, mixSpec('A/B BALANCE'), 'bal', 'A/B BALANCE (top A, bottom B)', ratio, {}, 50);
+  if (!parts) return null;
+  return el('div', { class: 'balcol', title: 'A/B BALANCE: slide up for more A, down for more B. It snaps to 50:50 near the centre; double-click to reset it to 50:50.' },
+    el('span', { class: 'balend' }, 'A'), el('span', { class: 'baltrack' }, parts[0], el('span', { class: 'balmid', 'aria-hidden': 'true' })),
+    el('span', { class: 'balend' }, 'B'), el('span', { class: 'balval' }, 'BAL ', parts[1]));
+}
+/** SPREAD bij de mixer: vertraagt B een klein beetje voor een breder stereobeeld. */
+function spreadCtl(d, n) {
+  const sp = (v) => (v === 100 ? '0:0' : v < 100 ? `${100 - v}:0` : `0:${v - 100}`);
+  const mono = state.srMode === 1; // S/R MODE = SEND/RETURN: OUTPUT R is de send, de uitgang is mono
+  if (mono) return null; // in mono heeft SPREAD geen zin: niet tonen
+  const parts = mixRange(d, n, mixSpec('SPREAD'), 'spr', 'SPREAD', sp, {}, 100);
+  if (!parts) return null;
+  return el('span', { class: 'sprctl' + (mono ? ' dim' : ''), title: mono
+    ? 'SPREAD makes little sense now: S/R MODE is SEND/RETURN, so OUTPUT R is the send and the output is mono. In mono, SPREAD sounds hollow rather than wide.'
+    : 'SPREAD: delays branch B slightly so the sound is wider in stereo. 0:0 = off.' },
+    el('span', { class: 'abcap' }, 'SPREAD ', parts[1]), parts[0]);
 }
 
-function srCard(d, n, place) {
-  const sw = srSpec('SW');
-  const card = el('div', { class: 'fx on sr', 'data-sr': place },
-    el('div', { class: 'fxhead', title: 'Drag the block (by its header) to another place between the effects',
-      onpointerdown: (e) => { if (e.button === 0 && !e.target.closest('button, select, input')) startDragSr(e, d, n, card); } },
+/** Paneel onderaan openen en ernaartoe scrollen. */
+function openPanel(key) {
+  state.panel = key; render();
+  document.querySelector('.settings .panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+/** Past de chain niet naast het MASTER-blokje, dan gaat MASTER als kleine knop rechts bovenaan (geen overlap). */
+function fitMaster() {
+  for (const w of document.querySelectorAll('.chainwrap')) {
+    const strip = w.querySelector('.chainstrip'), kids = strip?.children, ms = w.querySelector('.mstile');
+    if (!kids?.length || !ms) continue;
+    const content = kids[kids.length - 1].getBoundingClientRect().right - kids[0].getBoundingClientRect().left + 8;
+    w.classList.toggle('narrow', content + 120 > w.clientWidth);
+  }
+}
+window.addEventListener('resize', fitMaster);
+/** Blokje MASTER achter OUT: de belangrijkste waarden; klik opent de MASTER-instellingen. */
+function masterTile(d, n) {
+  const specs = memGroups().find((g) => g.title === 'MASTER')?.specs ?? [];
+  const get = (nm) => { const sp = specs.find((x) => x.name === nm); return sp ? fmtValue(sp, ex4.readField(d, n, sp)) : '–'; };
+  return el('button', { class: 'mstile' + (state.panel === 'MASTER' ? ' sel' : ''), title: 'Show MASTER settings (MEM LEVEL, BPM, KEY …)',
+    onclick: () => openPanel('MASTER') },
+    el('span', { class: 'slot' }, 'MASTER'), el('span', { class: 'msum' }, `LEVEL ${get('MEM LEVEL')}`), el('span', { class: 'msum' }, `BPM ${get('BPM')}`));
+}
+
+/** Het gekozen blok uit de chain, groot. */
+function blockDetail(d, n, m) {
+  const key = state.block ?? 'FX1', fx = FX_LABEL.indexOf(key);
+  if (fx >= 0) return fxCard(d, n, fx, m, true);
+  if (key === 'S/R') return srCard(d, n);
+  const g = memGroups().find((x) => x.title === key);
+  if (!g) return null;
+  const sw = g.specs.find((x) => x.name === 'SW');
+  const on = sw ? !!ex4.readField(d, n, sw) : true;
+  return el('div', { class: 'fx big group' + (on ? ' on' : '') },
+    el('div', { class: 'fxhead' }, el('span', { class: 'fxlabel' }, key),
+      sw ? onSwitch(on, (v) => { ex4.writeField(d, n, sw, v ? 1 : 0); render(); }) : null,
+      el('span', { class: 'small muted' }, { NS1: 'noise suppressor 1', NS2: 'noise suppressor 2', FV: 'foot volume' }[key] || '')),
+    knobPages(g.specs.filter((x) => x.name !== 'SW').map((x) => fieldKnob(d, n, x, g.specs))));
+}
+
+function srCard(d, n) {
+  const sw = srSpec('SW'), on = srOn(d, n);
+  return el('div', { class: 'fx big sr' + (on ? ' on' : '') },
+    el('div', { class: 'fxhead' },
       el('span', { class: 'fxlabel' }, 'S/R'),
-      el('button', { class: 'toggle', 'aria-pressed': 'true', title: 'Turn the effects loop off',
-        onclick: () => { ex4.writeField(d, n, sw, 0); render(); } }, 'ON'),
-      el('span', { class: 'small muted' }, 'effects loop'), moveHandle()),
-    el('div', { class: 'params' }, srGroup().specs.filter((x) => x.name !== 'SW').map((x) => fieldRow(d, n, x, srGroup().specs))),
+      onSwitch(on, (v) => { ex4.writeField(d, n, sw, v ? 1 : 0); render(); }),
+      el('span', { class: 'small muted' }, 'effects loop · drag the S/R block in the chain to choose its place')),
+    knobPages(srGroup().specs.filter((x) => x.name !== 'SW').map((x) => fieldKnob(d, n, x, srGroup().specs))),
     srModeRow(),
   );
-  return card;
 }
 
-/** S/R-blok slepen: loslaten op de linkerhelft van een effect = ervoor, rechterhelft = erna. */
-function startDragSr(e, d, n, card) {
-  e.preventDefault();
-  card.classList.add('dragging');
-  document.body.classList.add('dragfx');
-  let over = null;
-  const target = (ev) => document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.fxgrid.chain .fx[data-fx]');
-  const side = (t, ev) => { const r = t.getBoundingClientRect(); return ev.clientX < r.left + r.width / 2 ? 'before' : 'after'; };
-  const mark = (t, ev) => {
-    over?.classList.remove('over', 'before', 'after');
-    over = t || null;
-    over?.classList.add('over', side(over, ev));
+const structure = (d, n) => ex4.getStructure(d, n) ?? 1; // onbekende combinatie: niet als SERIAL1 behandelen
+
+/**
+ * Een blok in de chainrij verslepen (FX1-4, S/R, NS1, NS2, FV). Na 5 px beweging komt het blok los onder de muis,
+ * de andere blokken schuiven opzij en een lege plek toont waar het terechtkomt. Loslaten:
+ * FX = plaats tussen de andere effecten, S/R = na zoveel effecten, NS/FV = PLACE na het blok links ervan
+ * (vooraan = INPUT, helemaal achteraan = OUTPUT).
+ */
+let dragEnd = 0;
+function startTileDrag(e, d, n, t, id) {
+  const strip = t.closest('.chainstrip'), x0 = e.clientX, y0 = e.clientY;
+  let gap = null, dx = 0, dy = 0;
+  const tiles = () => [...strip.querySelectorAll('.tile')].filter((x) => x !== t);
+  const flip = (fn) => {
+    const before = new Map(tiles().map((x) => { const r = x.getBoundingClientRect(); return [x, [r.left, r.top]]; }));
+    fn();
+    for (const [x, [l, tp]] of before) {
+      const r = x.getBoundingClientRect(), dl = l - r.left, dt = tp - r.top;
+      if (!dl && !dt) continue;
+      x.style.transition = 'none'; x.style.transform = `translate(${dl}px, ${dt}px)`;
+      requestAnimationFrame(() => { x.style.transition = 'transform .15s ease'; x.style.transform = ''; });
+    }
   };
-  const onMove = (ev) => mark(target(ev), ev);
-  const onUp = (ev) => {
+  const begin = () => {
+    const r = t.getBoundingClientRect();
+    dx = x0 - r.left; dy = y0 - r.top;
+    gap = el('div', { class: 'tilegap', style: `width:${r.width}px;height:${r.height}px` });
+    t.before(gap);
+    Object.assign(t.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, zIndex: 70, pointerEvents: 'none' });
+    t.classList.add('lifted');
+    document.body.classList.add('dragfx');
+  };
+  /** Het stuk (vóór, tak A, tak B, na) dat het dichtst bij de muis ligt. */
+  const segAt = (x, y) => {
+    let best = null, bd = Infinity;
+    for (const sg of strip.querySelectorAll('.seg')) {
+      const r = sg.getBoundingClientRect();
+      const ddx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0, ddy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+      const dist = Math.hypot(ddx, ddy * 2);
+      if (dist < bd) { bd = dist; best = sg; }
+    }
+    return best;
+  };
+  const onMove = (ev) => {
+    if (!gap) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return; begin(); }
+    t.style.left = `${ev.clientX - dx}px`; t.style.top = `${ev.clientY - dy}px`;
+    const sg = segAt(ev.clientX, ev.clientY);
+    if (!sg) return;
+    // midden van elk blok zoals het zonder de lege plek zou staan (en zonder de lopende schuifanimatie)
+    const kids = [...sg.children], gi = kids.indexOf(gap), shift = gi >= 0 ? gap.getBoundingClientRect().width + 8 : 0;
+    const next = kids.filter((x) => x !== t && x.classList.contains('tile')).find((x) => {
+      const r = x.getBoundingClientRect(), tx = new DOMMatrixReadOnly(getComputedStyle(x).transform).m41;
+      const left = r.left - tx - (gi >= 0 && kids.indexOf(x) > gi ? shift : 0);
+      return ev.clientX < left + r.width / 2;
+    });
+    if (next ? gap.nextElementSibling !== next : gap.parentNode !== sg || gap.nextElementSibling) flip(() => (next ? next.before(gap) : sg.append(gap)));
+  };
+  const onUp = () => {
     document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp);
-    document.body.classList.remove('dragfx'); card.classList.remove('dragging');
-    const t = target(ev);
-    over?.classList.remove('over', 'before', 'after');
-    if (!t) return;
-    const pos = [...t.parentNode.querySelectorAll('.fx[data-fx]')].indexOf(t); // plaats van dat effect in de rij (0-3)
-    try { ex4.setSrPlace(d, n, side(t, ev) === 'before' ? pos : pos + 1); } catch (err) { status(err.message, 'err'); }
+    if (!gap) return; // gewone klik
+    dragEnd = Date.now();
+    document.body.classList.remove('dragfx');
+    const sg = gap.parentNode, segsAll = [...strip.querySelectorAll('.seg')];
+    let prev = gap.previousElementSibling;
+    while (prev && (prev === t || !prev.classList.contains('tile'))) prev = prev.previousElementSibling;
+    const anchor = prev ? +prev.dataset.id : sg.dataset.anchor === 'head' ? null : +sg.dataset.anchor;
+    const atEnd = sg === segsAll.at(-1) && ![...sg.children].some((x, k, all) => k > all.indexOf(gap) && x.classList.contains('tile') && x !== t);
+    try {
+      if (id <= 4 || id === ex4.SR_ID) {
+        ex4.moveAfter(d, n, id, anchor);
+        if (id <= 4) {
+          const newOf = ex4.renumberFx(d, n), si = FX_LABEL.indexOf(state.block ?? 'FX1');
+          if (newOf && si >= 0) state.block = FX_LABEL[newOf[si]]; // de selectie gaat mee met het effect
+        }
+      } else {
+        const p = atEnd ? 9 : anchor == null ? 0 : anchor <= 4 ? anchor
+          : { 8: 5, 9: 6, 10: 7, 11: 8 }[anchor] ?? ex4.placeOf(d, n, anchor);
+        ex4.setPlace(d, n, id, p);
+        status(`${TILE_OF[id]}: ${placeLabel(d, n, p)} (not sent yet).`, 'ok');
+      }
+    } catch (err) { status(err.message, 'err'); }
     render();
   };
   document.addEventListener('pointermove', onMove);
@@ -299,27 +913,14 @@ function alignChain(d, n) {
 }
 
 /** Slepen aan de kop van een effectblok; loslaten boven een ander blok verplaatst het. */
-function startDrag(e, d, n, i, card) {
-  e.preventDefault();
-  card.classList.add('dragging');
-  document.body.classList.add('dragfx');
-  let over = null;
-  const target = (ev) => document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.fxgrid.chain .fx[data-fx]');
-  const onMove = (ev) => { const t = target(ev); if (over && over !== t) over.classList.remove('over'); over = t && t !== card ? t : null; over?.classList.add('over'); };
-  const onUp = (ev) => {
-    document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp);
-    document.body.classList.remove('dragfx'); card.classList.remove('dragging'); over?.classList.remove('over');
-    const t = target(ev);
-    if (t && t !== card) moveBlock(d, n, i, +t.dataset.fx);
-  };
-  document.addEventListener('pointermove', onMove);
-  document.addEventListener('pointerup', onUp);
-}
-
 /** Effectblok i naar plaats to (0-3); de andere schuiven op. */
 function moveBlock(d, n, from, to) {
   if (from === to) return;
-  try { alignChain(d, n); ex4.moveFx(d, n, from, to); ex4.renumberFx(d, n); } catch (err) { status(err.message, 'err'); }
+  try {
+    alignChain(d, n); ex4.moveFx(d, n, from, to);
+    const newOf = ex4.renumberFx(d, n), si = FX_LABEL.indexOf(state.block ?? 'FX1');
+    if (newOf && si >= 0) state.block = FX_LABEL[newOf[si]]; // de selectie gaat mee met het effect
+  } catch (err) { status(err.message, 'err'); }
   render();
 }
 
@@ -331,25 +932,59 @@ function favSelect(d, n, i, m) {
   const favs = loadFavs();
   const type = ex4.getFx(d, n, i).type;
   const same = favs.filter((f) => f.type === type), other = favs.filter((f) => f.type !== type);
-  const opt = (f) => el('option', { value: favs.indexOf(f) }, f.type === type ? f.name : `${f.name} (${f.typeName})`);
-  return el('select', { class: 'fav', title: 'Pick a favorite setting or save the current one',
-    onchange: (e) => {
-      const v = e.target.value;
-      e.target.value = '';
+  const item = (f) => ({ value: favs.indexOf(f), label: f.type === type ? f.name : `${f.name} (${f.typeName})` });
+  return dropMenu({ cls: 'favdd', label: '★', title: 'Pick a favorite setting or save the current one', align: 'right',
+    items: [
+      { value: 'save', label: 'Save as favorite…' },
+      ...(same.length ? [{ head: ex4.typeName(m, type) }, ...same.map(item)] : []),
+      ...(other.length ? [{ head: 'Other type (type changes too)' }, ...other.map(item)] : []),
+      ...(favs.length ? [{ sep: true }, { value: 'manage', label: 'Manage favorites…' }] : []),
+    ],
+    pick: (v) => {
       if (v === 'save') return saveFav(d, n, i, m);
-      if (v === 'manage') { state.favOpen = true; render(); return; }
-      const f = favs[+v];
+      if (v === 'manage') { state.panel = 'Favorites'; render(); return; }
+      const f = favs[v];
       if (!f) return;
       try { ex4.applyFx(d, n, i, f); status(`${FX_LABEL[i]}: favorite “${f.name}” applied (not sent yet).`, 'ok'); }
       catch (err) { status(err.message, 'err'); }
       render();
-    } },
-    el('option', { value: '' }, '★'),
-    el('option', { value: 'save' }, 'Save as favorite…'),
-    same.length ? el('optgroup', { label: ex4.typeName(m, type) }, same.map(opt)) : null,
-    other.length ? el('optgroup', { label: 'Other type (type changes too)' }, other.map(opt)) : null,
-    favs.length ? el('option', { value: 'manage' }, 'Manage favorites…') : null);
+    } });
 }
+
+/** Keuzemenu in de stijl van de editor (i.p.v. de browser-select): knop + lijst met lampjes boven alles.
+ *  items: { value, label, active } · { head } (tussenkop) · { sep } (lijn). */
+function dropMenu({ label, title, cls = '', items, pick, align = 'left' }) {
+  const btn = el('button', { class: 'dd ' + cls, title, 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
+    onclick: () => (document.querySelector('body > .ddpop') ? closeDrop() : openDrop()) }, el('span', { class: 'ddl' }, label), el('span', { class: 'ddv' }, '▾'));
+  const openDrop = () => {
+    closeDrop();
+    const pop = el('div', { class: 'ddpop', role: 'listbox' }, items.map((x) => x.sep ? el('div', { class: 'ddsep' })
+      : x.head ? el('div', { class: 'ddhead' }, x.head)
+      : el('button', { class: 'kopt' + (x.active ? ' aan' : ''), role: 'option', 'aria-selected': x.active ? 'true' : 'false', tabindex: -1,
+          onclick: () => { closeDrop(); pick(x.value); } }, el('span', { class: 'klamp' }), x.label)));
+    const kc = getComputedStyle(btn).getPropertyValue('--fxc');
+    if (kc) pop.style.setProperty('--kc', kc);
+    document.body.append(pop);
+    const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    let x = align === 'right' ? r.right - w : r.left, y = r.bottom + 4;
+    if (y + h > innerHeight - 6 && r.top - h - 4 > 6) y = r.top - h - 4;
+    pop.style.left = `${Math.min(innerWidth - w - 6, Math.max(6, x))}px`; pop.style.top = `${Math.max(6, y)}px`;
+    btn.setAttribute('aria-expanded', 'true');
+    const buttons = [...pop.querySelectorAll('.kopt')];
+    (buttons.find((b) => b.classList.contains('aan')) ?? buttons[0])?.focus();
+    pop.addEventListener('keydown', (e) => {
+      const k = buttons.indexOf(document.activeElement), dl = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (dl) { e.preventDefault(); buttons[Math.min(buttons.length - 1, Math.max(0, k + dl))]?.focus(); }
+      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeDrop(); btn.focus(); }
+    });
+    const off = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) closeDrop(); };
+    const scr = (e) => { if (!pop.contains(e.target)) closeDrop(); };
+    document.addEventListener('pointerdown', off, true); addEventListener('scroll', scr, true);
+    pop.cleanup = () => { document.removeEventListener('pointerdown', off, true); removeEventListener('scroll', scr, true); btn.setAttribute('aria-expanded', 'false'); };
+  };
+  return btn;
+}
+function closeDrop() { for (const p of document.querySelectorAll('body > .ddpop')) { p.cleanup?.(); p.remove(); } }
 
 function saveFav(d, n, i, m) {
   let fav;
@@ -388,8 +1023,7 @@ function favBar() {
     } catch (err) { status(`Import failed: ${err.message}`, 'err'); }
     render();
   };
-  return el('details', { class: 'favs', open: !!state.favOpen, ontoggle: (e) => { state.favOpen = e.target.open; } },
-    el('summary', { class: 'small' }, `Favorite effect settings (${favs.length})`),
+  return el('div', { class: 'favs' },
     el('p', { class: 'small muted' }, 'Save and pick them with ★ on each effect. Stored in this browser; export them as a backup.'),
     favs.length ? el('ul', { class: 'small' }, favs.map((f, k) => el('li', {}, el('b', {}, f.name), ` · ${f.typeName}`,
       f.source ? el('span', { class: 'muted' }, ` · from ${f.source}`) : null, ' ',
@@ -404,33 +1038,222 @@ function favBar() {
       el('label', { class: 'btn small' }, 'Import…', el('input', { type: 'file', accept: '.json', hidden: true, onchange: imp }))));
 }
 
-function fxCard(d, n, i, m) {
+/** Kleur van het effecttype zoals het pedaal ze toont (ex4-kleuren.json, paletwaarden), alleen met „Effectkleuren”. */
+function fxRgb(m, type) {
+  return null;
+}
+function fxCard(d, n, i, m, big = false) {
   const fx = ex4.getFx(d, n, i);
   const types = Object.entries(m.fx_types).filter(([k]) => k.startsWith('0x'))
     .map(([k, v]) => ({ code: parseInt(k, 16), name: v.name }));
   const order = m.fx_type_display_order.names;
   types.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
   const specs = ex4.visibleSpecs(d, n, i, ex4.paramSpecs(m, fx.type));
-  const card = el('div', { class: 'fx' + (fx.on ? ' on' : ''), 'data-fx': i },
-    el('div', { class: 'fxhead', title: 'Drag the block (by its header) to another place',
-      onpointerdown: (e) => { if (e.button === 0 && !e.target.closest('button, select, input')) startDrag(e, d, n, i, card); } },
+  const rgb = fxRgb(m, fx.type);
+  const pickKey = `${n}:${i}`, open = state.picker === pickKey;
+  const card = el('div', { class: 'fx big' + (fx.on ? ' on' : '') + (rgb ? ' tinted' : ''), style: rgb ? `--fxc: ${rgb}` : null },
+    el('div', { class: 'fxhead' },
       el('span', { class: 'fxlabel' }, FX_LABEL[i]),
-      el('button', {
-        class: 'toggle', 'aria-pressed': fx.on ? 'true' : 'false',
-        onclick: () => { ex4.setFxOn(d, n, i, !fx.on); render(); },
-      }, fx.on ? 'ON' : 'OFF'),
-      el('select', {
-        class: 'type', 'aria-label': `${FX_LABEL[i]} type`, title: types.find((t) => t.code === fx.type)?.name ?? '',
-        onchange: (e) => { ex4.setFxType(d, n, i, +e.target.value); render(); },
-      }, types.map((t) => el('option', { value: t.code, selected: t.code === fx.type }, t.name))),
-      favSelect(d, n, i, m), moveHandle()),
+      onSwitch(fx.on, (v) => { ex4.setFxOn(d, n, i, v); render(); }),
+      el('button', { class: 'typebtn', 'aria-expanded': open ? 'true' : 'false', 'aria-label': `Choose ${FX_LABEL[i]} type`,
+        onclick: () => { state.picker = open ? null : pickKey; render(); } },
+        el('span', { class: 'tlbl' }, 'EFFECT'), types.find((t) => t.code === fx.type)?.name ?? '?', el('span', { class: 'muted' }, ' ▾')),
+      el('span', { class: 'grow' }),
+      favSelect(d, n, i, m)),
+    open ? typePicker(m, types, fx.type, (code) => { ex4.setFxType(d, n, i, code); state.picker = null; render(); }) : null,
     specs
-      ? el('div', { class: 'params' }, specs.map((s) => fxParamRow(d, n, i, s)))
+      ? knobPages(specs.map((s) => knobCell(s, ex4.readRaw(d, n, i, s), (v) => ex4.writeRaw(d, n, i, s, v))))
       : el('p', { class: 'small muted' }, 'The parameters of this type have not been mapped yet.'),
   );
   return card;
 }
 
+/** Effecttypes per categorie (in de volgorde van het pedaal), elk met een lampje in de kleur van het type. */
+const TYPE_CATS = [
+  ['DYNAMICS', 'COMPRESSOR'], ['PITCH', 'PITCH SHIFT'], ['SIMULATION / SYNTH', 'DEFRETTER'], ['DRIVE / EQ', 'OD/DS'],
+  ['FILTER / WAH', 'TOUCH WAH'], ['MODULATION', 'CHORUS'], ['DELAY / REVERB', 'DELAY'],
+];
+function typePicker(m, types, cur, pick) {
+  const cols = [];
+  for (const t of types) {
+    const cat = TYPE_CATS.find(([, first]) => first === t.name);
+    if (cat || !cols.length) cols.push({ name: cat ? cat[0] : '', types: [] });
+    cols.at(-1).types.push(t);
+  }
+  const close = () => { state.picker = null; render(); };
+  const panel = el('div', { class: 'typepick', role: 'listbox', 'aria-label': 'Effect type',
+    onkeydown: (e) => {
+      if (e.key === 'Escape') return close();
+      const all = [...panel.querySelectorAll('.tpick')], k = all.indexOf(document.activeElement);
+      const dl = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (dl && k >= 0) { e.preventDefault(); all[Math.min(all.length - 1, Math.max(0, k + dl))].focus(); }
+    } },
+    cols.map((c) => el('div', { class: 'tpcol' }, el('div', { class: 'tpcat' }, c.name),
+      c.types.map((t) => {
+        const rgb = fxRgb(m, t.code);
+        return el('button', { class: 'tpick' + (t.code === cur ? ' aan' : ''), role: 'option', 'aria-selected': t.code === cur ? 'true' : 'false',
+          style: rgb ? `--tc: ${rgb}` : null, onclick: () => pick(t.code) }, el('span', { class: 'klamp' }), t.name);
+      }))));
+  requestAnimationFrame(() => panel.querySelector('.tpick.aan')?.focus());
+  return [el('div', { class: 'tpveil', onclick: close }), panel];
+}
+
+// ---------- Draaiknoppen (12/12): getallen = knop met boog; keuzes = zelfde knop met een stip per stand ----------
+const SVGNS = 'http://www.w3.org/2000/svg';
+const sv = (tag, attrs = {}) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+const ARC = 113.1; // 270° van een cirkel met r = 24
+const angle = (f) => ((135 + 270 * f) * Math.PI) / 180;
+const onCircle = (f, r, c = 32) => [c + r * Math.cos(angle(f)), c + r * Math.sin(angle(f))];
+/** De knop zelf (64 px): ring, gekleurde boog tot f (0–1), kap en wijzer; ticks = aantal standen (stippen). */
+function knobSvg(f, ticks = 0, active = -1) {
+  const svg = sv('svg', { width: 64, height: 64, viewBox: '0 0 64 64', 'aria-hidden': 'true' });
+  svg.append(sv('circle', { cx: 32, cy: 32, r: 24, class: 'kring', 'stroke-dasharray': `${ARC} 200`, transform: 'rotate(135 32 32)' }));
+  const arc = sv('circle', { cx: 32, cy: 32, r: 24, class: 'kboog', 'stroke-dasharray': `${(f * ARC).toFixed(1)} 200`, transform: 'rotate(135 32 32)' });
+  svg.append(arc);
+  for (let k = 0; k < ticks; k++) {
+    const [x, y] = onCircle(ticks > 1 ? k / (ticks - 1) : 0, 30.5);
+    svg.append(sv('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 1.6, class: k === active ? 'kstip aan' : 'kstip' }));
+  }
+  svg.append(sv('circle', { cx: 32, cy: 32, r: 15, class: 'kkap' }));
+  const [px, py] = onCircle(f, 13);
+  const ptr = sv('line', { x1: 32, y1: 32, x2: px.toFixed(1), y2: py.toFixed(1), class: 'kwijzer' });
+  svg.append(ptr);
+  svg.set = (g) => { arc.setAttribute('stroke-dasharray', `${(g * ARC).toFixed(1)} 200`); const [qx, qy] = onCircle(g, 13); ptr.setAttribute('x2', qx.toFixed(1)); ptr.setAttribute('y2', qy.toFixed(1)); };
+  return svg;
+}
+const knobId = (s) => `k-${s.key ?? s.name}`;
+function refocus(id) { document.querySelector(`[data-knob="${CSS.escape(id)}"]`)?.focus(); }
+function knobLabel(s) {
+  const confirmed = (s.status || '').startsWith('confirmed');
+  return el('div', { class: 'kname', title: s.status || '' }, s.name, confirmed ? null : el('sup', {}, '?'));
+}
+/** Een parameter als knop. Valt terug op de gewone rij voor alleen-lezen en onbekende waarden. */
+function knobCell(s, raw, store) {
+  const id = knobId(s);
+  const write = (v, focus = true) => {
+    try { store(v); } catch (err) { status(err.message, 'err'); }
+    render();
+    if (focus) refocus(id);
+  };
+  if (s.ui.kind === 'bool') {
+    return el('div', { class: 'knob' },
+      onSwitch(!!raw, (v) => write(v ? 1 : 0), { class: 'toggle kswitch', 'data-knob': id }),
+      knobLabel(s));
+  }
+  if (s.ui.kind === 'list' && !s.ui.readonly) {
+    const choices = ex4.listChoices(s, state.mapping);
+    const idx = choices.findIndex((c) => c.index === raw);
+    if (idx < 0 || choices.length < 2) return el('div', { class: 'knob wide' }, paramRow(s, raw, store));
+    // frequenties en lange getallenreeksen (zoals S/R ADJUST: OFF, 0-100) als draaiknop; benoemde keuzes (DELAY-types) blijven een lijst
+    const share = (re) => choices.filter((c) => re.test(c.label)).length / choices.length;
+    if (share(/Hz$/) >= 0.5 || (choices.length > 12 && share(/^(OFF|[-+]?\d+)$/) >= 0.9)) return stepKnob(s, id, choices, idx, write);
+    const n = choices.length;
+    const step = (dlt) => write(choices[Math.min(n - 1, Math.max(0, idx + dlt))].index);
+    const keys = (e) => {
+      const dl = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (dl) { e.preventDefault(); step(dl); } else if (e.key === 'Home') { e.preventDefault(); step(-n); } else if (e.key === 'End') { e.preventDefault(); step(n); }
+    };
+    const list = el('div', { class: 'kkeuzes', role: 'radiogroup', 'aria-label': s.name },
+      choices.map((c, k) => el('button', { class: 'kopt' + (k === idx ? ' aan' : ''), role: 'radio', tabindex: k === idx ? 0 : -1,
+        'data-knob': k === idx ? id : undefined, 'aria-checked': k === idx ? 'true' : 'false', onkeydown: keys,
+        onclick: () => write(c.index) }, el('span', { class: 'klamp' }), c.label)));
+    return el('div', { class: 'knob keuze' }, list, knobLabel(s));
+  }
+  if (s.ui.kind === 'list') return el('div', { class: 'knob wide' }, paramRow(s, raw, store));
+  // getal
+  const disp = ex4.rawToDisplay(s, raw);
+  const notes = ex4.noteChoices(s, state.mapping);
+  if (s.ui.off !== undefined) notes.unshift({ raw: s.ui.off, label: 'OFF', plain: true });
+  const note = notes.find((c) => c.raw === raw);
+  const inRange = disp >= s.ui.min && disp <= s.ui.max;
+  if (!note && !inRange) return el('div', { class: 'knob wide' }, paramRow(s, raw, store));
+  const lo = s.ui.min, hi = s.ui.max, stp = s.ui.scale || 1;
+  const frac = (v) => (hi > lo ? (v - lo) / (hi - lo) : 0);
+  const clamp = (v) => Math.min(hi, Math.max(lo, Math.round(v / stp) * stp));
+  const fmt = (v) => `${+v.toFixed(3)}${s.ui.unit ? ` ${s.ui.unit}` : ''}`;
+  const cur = note ? hi : disp;
+  const commit = (v) => write(ex4.displayToRaw(s, clamp(v)));
+  const svg = knobSvg(note ? 1 : frac(disp));
+  const val = el('button', { class: 'kval', title: 'Click to type a number' }, note ? (note.plain ? note.label : `♩ ${note.label}`) : fmt(disp));
+  val.addEventListener('click', () => {
+    const inp = el('input', { type: 'number', class: 'kinput', min: lo, max: hi, step: stp, value: note ? '' : disp });
+    const done = (ok) => { if (ok && inp.value !== '') commit(+inp.value); else render(); };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
+    inp.addEventListener('blur', () => done(true));
+    val.replaceWith(inp); inp.focus(); inp.select();
+  });
+  const dial = el('button', { class: 'kdial', 'data-knob': id, role: 'slider', 'aria-label': s.name,
+    'aria-valuemin': lo, 'aria-valuemax': hi, 'aria-valuenow': cur, title: 'Drag up/down (Shift = fine) · scroll · arrow keys',
+    onkeydown: (e) => {
+      const big = Math.max(stp, (hi - lo) / 10);
+      const dl = { ArrowUp: stp, ArrowRight: stp, ArrowDown: -stp, ArrowLeft: -stp, PageUp: big, PageDown: -big }[e.key];
+      if (dl) { e.preventDefault(); commit(cur + dl * (e.shiftKey ? 10 : 1)); }
+      if (e.key === 'Home') commit(lo); if (e.key === 'End') commit(hi);
+    },
+    onwheel: (e) => { e.preventDefault(); const k = Math.max(stp, (hi - lo) / 100); commit(cur + (e.deltaY < 0 ? k : -k)); },
+    onpointerdown: (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault(); dial.focus(); dial.setPointerCapture(e.pointerId);
+      const y0 = e.clientY; let v = cur, moved = false;
+      const mv = (ev) => {
+        const range = ev.shiftKey ? 1000 : 200; // pixels voor het hele bereik
+        const px = y0 - ev.clientY;
+        if (lo < 0 && hi > 0) {
+          // middenstand: bij 0 (bv. GAIN ±dB) blijft de knop 10 px staan voor hij verder draait
+          const pz = ((0 - cur) / (hi - lo)) * range, D = 10;
+          v = Math.abs(px - pz) <= D ? 0 : clamp(cur + ((px - Math.sign(px - pz) * D) / range) * (hi - lo));
+        } else v = clamp(cur + (px / range) * (hi - lo));
+        moved = true; svg.set(frac(v)); val.textContent = fmt(v);
+      };
+      const up = () => { dial.removeEventListener('pointermove', mv); dial.removeEventListener('pointerup', up); if (moved && v !== cur) commit(v); };
+      dial.addEventListener('pointermove', mv); dial.addEventListener('pointerup', up);
+    } }, svg);
+  const noteSel = notes.length
+    ? dropMenu({ cls: 'knotes', title: 'Number or BPM note', label: note ? (note.plain ? note.label : `BPM ${note.label}`) : 'number',
+        items: [{ value: '', label: 'number', active: !note },
+          ...notes.map((c) => ({ value: c.raw, label: c.plain ? c.label : `BPM ${c.label}`, active: c.raw === raw }))],
+        pick: (v) => write(v === '' ? ex4.displayToRaw(s, s.ui.max) : v) })
+    : null;
+  return el('div', { class: 'knob' }, dial, val, knobLabel(s), noteSel);
+}
+/** Draaiknop door de standen van een lijst (frequenties zoals LOW/HIGH CUT): slepen, scroll, pijltjes. */
+function stepKnob(s, id, choices, idx, write) {
+  const n = choices.length, frac = (k) => k / (n - 1);
+  const go = (k) => write(choices[Math.min(n - 1, Math.max(0, k))].index);
+  const svg = knobSvg(frac(idx), n <= 16 ? n : 0, idx);
+  const val = el('div', { class: 'kval' }, choices[idx].label);
+  const dial = el('button', { class: 'kdial', 'data-knob': id, role: 'slider', 'aria-label': s.name, 'aria-valuetext': choices[idx].label,
+    'aria-valuemin': 0, 'aria-valuemax': n - 1, 'aria-valuenow': idx, title: 'Drag up/down (Shift = fine) · scroll · arrow keys',
+    onkeydown: (e) => {
+      const dl = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key];
+      if (dl) { e.preventDefault(); go(idx + dl); }
+      if (e.key === 'Home') go(0); if (e.key === 'End') go(n - 1);
+    },
+    onwheel: (e) => { e.preventDefault(); go(idx + (e.deltaY < 0 ? 1 : -1)); },
+    onpointerdown: (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault(); dial.focus(); dial.setPointerCapture(e.pointerId);
+      const y0 = e.clientY; let k = idx;
+      const mv = (ev) => {
+        k = Math.min(n - 1, Math.max(0, Math.round(idx + ((y0 - ev.clientY) / (ev.shiftKey ? 1000 : 200)) * (n - 1))));
+        svg.set(frac(k)); val.textContent = choices[k].label;
+      };
+      const up = () => { dial.removeEventListener('pointermove', mv); dial.removeEventListener('pointerup', up); if (k !== idx) go(k); };
+      dial.addEventListener('pointermove', mv); dial.addEventListener('pointerup', up);
+    } }, svg);
+  return el('div', { class: 'knob' }, dial, val, knobLabel(s));
+}
+/** Knoppen in groepjes van drie, zoals de [1][2][3]-pagina's van het pedaal. */
+function knobPages(cells) {
+  const pages = [];
+  for (let k = 0; k < cells.length; k += 3) pages.push(cells.slice(k, k + 3));
+  return el('div', { class: 'kpages' }, pages.map((p, k) =>
+    el('div', { class: 'kpage' }, el('div', { class: 'kpnr' }, `${k + 1}/${pages.length}`), el('div', { class: 'kprow' }, p))));
+}
+function fieldKnob(d, n, s, siblings) {
+  return s.ui.kind === 'readonly' ? el('div', { class: 'knob wide' }, fieldRow(d, n, s, siblings))
+    : knobCell(s, ex4.readField(d, n, s), (v) => ex4.writeField(d, n, s, v));
+}
 function fxParamRow(d, n, i, s) {
   return paramRow(s, ex4.readRaw(d, n, i, s), (v) => ex4.writeRaw(d, n, i, s, v));
 }
@@ -445,18 +1268,15 @@ function paramRow(s, raw, store) {
   };
 
   if (s.ui.kind === 'bool') {
-    control = el('button', { class: 'toggle small', 'aria-pressed': raw ? 'true' : 'false', onclick: () => write(raw ? 0 : 1) },
-      raw ? 'ON' : 'OFF');
+    control = onSwitch(!!raw, (v) => write(v ? 1 : 0), { class: 'toggle small' });
   } else if (s.ui.kind === 'list' && s.ui.readonly) {
     const c = ex4.listChoices(s, state.mapping).find((c) => c.index === raw);
     control = el('span', { class: 'ro', title: 'Read-only: change this on the pedal.' }, c ? c.label : `unknown (${raw})`);
   } else if (s.ui.kind === 'list') {
     const choices = ex4.listChoices(s, state.mapping);
-    const known = choices.some((c) => c.index === raw);
-    control = el('select', { onchange: (e) => write(+e.target.value) },
-      known ? null : el('option', { value: raw, selected: true, disabled: true }, `unknown (${raw})`),
-      choices.map((c) => el('option', { value: c.index, selected: c.index === raw }, c.label)));
-    if (s.ui.known) control.title = 'Only confirmed values can be selected.';
+    control = dropMenu({ cls: 'wide', label: choices.find((c) => c.index === raw)?.label ?? `unknown (${raw})`,
+      title: s.ui.known ? 'Only confirmed values can be selected.' : undefined,
+      items: choices.map((c) => ({ value: c.index, label: c.label, active: c.index === raw })), pick: write });
   } else {
     const disp = ex4.rawToDisplay(s, raw);
     const inRange = disp >= s.ui.min && disp <= s.ui.max;
@@ -465,10 +1285,10 @@ function paramRow(s, raw, store) {
     if (s.ui.off !== undefined) notes.unshift({ raw: s.ui.off, label: 'OFF', plain: true }); // bv. STEP RATE
     const note = notes.find((c) => c.raw === raw);
     const noteSel = notes.length
-      ? el('select', { class: 'notes', title: 'Number or BPM note',
-          onchange: (e) => write(e.target.value === '' ? ex4.displayToRaw(s, s.ui.max) : +e.target.value) },
-          el('option', { value: '', selected: !note }, 'number'),
-          notes.map((c) => el('option', { value: c.raw, selected: c.raw === raw }, c.plain ? c.label : `BPM ${c.label}`)))
+      ? dropMenu({ cls: 'notes', title: 'Number or BPM note', label: note ? (note.plain ? note.label : `BPM ${note.label}`) : 'number',
+          items: [{ value: '', label: 'number', active: !note },
+            ...notes.map((c) => ({ value: c.raw, label: c.plain ? c.label : `BPM ${c.label}`, active: c.raw === raw }))],
+          pick: (v) => write(v === '' ? ex4.displayToRaw(s, s.ui.max) : v) })
       : null;
     if (note) {
       control = el('span', { class: 'numctl' }, noteSel);
@@ -534,6 +1354,18 @@ function renderChanges() {
 }
 
 // ---------- bewaren ----------
+/** SYSTEM-back-up: 15 leesverzoeken, de antwoorden (DT1) ongewijzigd als .syx bewaren. Schrijft niets naar het pedaal. */
+async function saveSystem() {
+  try {
+    const parts = await queue(() => readBlocks(ex4.systemRequests(), (k, r) => status(`Reading SYSTEM: ${k + 1}/15`, 'busy')));
+    const blob = new Blob([Uint8Array.from(parts.flat())], { type: 'application/octet-stream' });
+    const a = el('a', { href: URL.createObjectURL(blob), download: `${localStamp()}_system.syx` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    status(`SYSTEM backup saved (${parts.length} blocks).`, 'ok');
+  } catch (err) { status(`SYSTEM backup: ${err.message}`, 'err'); }
+}
+
 function saveSyx() {
   const stamp = localStamp();
   const base = state.fileName.replace(/\.syx$/i, '').replace(/^\d{8}-\d{6}_/, '');
@@ -554,6 +1386,7 @@ async function connectMidi() {
   state.input = find(state.midi.inputs) || null;
   $('#receive').disabled = !state.input;
   $('#read').disabled = !(state.input && state.out);
+  $('#sysbackup').disabled = !(state.input && state.out);
   $('#live').disabled = !(state.input && state.out);
   $('#midi').textContent = state.out ? 'MIDI connected' : 'MIDI: no EX-4';
   status(state.out ? `Connected: ${state.input?.name} / ${state.out.name}` : 'No EX-4 port found.', state.out ? 'ok' : 'err');
@@ -690,7 +1523,7 @@ async function readBlocks(reqs, progress) {
   for (let k = 0; k < reqs.length; k++) {
     progress?.(k, reqs[k]);
     try { parts.push(await request(reqs[k])); } catch (err) {
-      throw new Error(`stopped at ${ex4.memLabel(reqs[k].n)}, address ${ex4.hex(ex4.i2a(reqs[k].addr))}: ${err.message}; ` +
+      throw new Error(`stopped at ${reqs[k].label ?? ex4.memLabel(reqs[k].n)}, address ${ex4.hex(ex4.i2a(reqs[k].addr))}: ${err.message}; ` +
         `${k} of ${reqs.length} requests answered. Nothing was written.`);
     }
   }
@@ -847,6 +1680,54 @@ function confirmSend() {
     await sendMessages(msgs, U);
     for (const a of d.mem.keys()) if (a >= lo && a < hi) d.orig.set(a, d.mem.get(a)); // verstuurd = niet meer gewijzigd
     await reloadMemory(n);
+    render();
+  }, { once: true });
+}
+
+/** Memories (U001-U128) met wijzigingen t.o.v. het pedaal, oplopend. */
+function changedMems(d) {
+  const set = new Set();
+  for (const c of d.changes()) {
+    const k = Math.floor((c.addr - ex4.MEM_BASE) / ex4.MEM_SIZE) + 1;
+    if (k >= 1 && k <= 128 && c.addr >= ex4.memBase(k) && c.addr < ex4.memBase(k) + ex4.MEM_SIZE) set.add(k);
+  }
+  return [...set].sort((a, b) => a - b);
+}
+/** Knop „Alle gewijzigde (N) naar EX-4…”: alleen als er meer dan één memory gewijzigd is. */
+function sendAllButton(canSend) {
+  const list = state.dump ? changedMems(state.dump) : [];
+  if (list.length < 2) return null;
+  return el('button', { class: 'btn warn small', disabled: !canSend, onclick: confirmSendAll,
+    title: canSend ? list.map(ex4.memLabel).join(', ') : 'Connect MIDI first' }, 'All to EX-4…');
+}
+/** Alle gewijzigde memories in één keer naar het pedaal, na één bevestiging (eigen versie: ook hun banken naar de controller). */
+function confirmSendAll() {
+  const d = state.dump, list = changedMems(d);
+  if (!list.length) return;
+  render();
+  const plan = list.map((k) => {
+    const lo = ex4.memBase(k), hi = lo + ex4.MEM_SIZE;
+    return { k, lo, hi, msgs: d.messages((a, len) => a >= lo && a + len <= hi), ch: d.changes().filter((c) => c.addr >= lo && c.addr < hi).length };
+  });
+  const total = plan.reduce((t, p) => t + p.msgs.length, 0);
+  fill($('#confirm-body'),
+    el('p', {}, el('b', {}, `${list.length} memories`), `, ${total} DT1 messages in total via ${state.out.name}, ${SEND_PAUSE_MS} ms pause per message:`),
+    el('ul', { class: 'small' }, plan.map((p) => el('li', {}, el('b', {}, ex4.memLabel(p.k)), ` “${ex4.getName(d, p.k).trimEnd()}” · ${p.ch} change${p.ch === 1 ? '' : 's'}`))),
+    el('p', { class: 'small' }, 'This overwrites those memories on the pedal at once (without WRITE). Only addresses inside these memories are sent.'),
+    el('p', { class: 'small' }, `Then the editor reloads ${ex4.memLabel(state.mem)} on the pedal, so it uses the new content right away.`),
+    null);
+  const dlg = $('#confirm');
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener('close', async () => {
+    if (dlg.returnValue !== 'ok') { status('Sending cancelled. Nothing was sent.'); return; }
+    for (const [i, p] of plan.entries()) {
+      await sendMessages(p.msgs, `${ex4.memLabel(p.k)} (${i + 1}/${plan.length})`);
+      for (const a of d.mem.keys()) if (a >= p.lo && a < p.hi) d.orig.set(a, d.mem.get(a)); // verstuurd = niet meer gewijzigd
+      render();
+    }
+    await reloadMemory(state.mem);
+    status(`${plan.length} memories sent: ${list.map(ex4.memLabel).join(', ')}.`, 'ok');
     render();
   }, { once: true });
 }
