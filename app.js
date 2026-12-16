@@ -1,6 +1,9 @@
 // EX-4 editor: UI. Logica zit in ex4.js, de mapping in mapping.json.
 import * as ex4 from './ex4.js';
 
+/** Anonieme gebeurtenis voor de statistieken (alleen de publieke online versie laadt PostHog; anders doet dit niets).
+ * Nooit inhoud van memories, namen of SysEx meesturen. */
+const track = (event, props = {}) => { try { window.posthog?.capture?.(event, props); } catch { /* geen statistieken */ } };
 const $ = (s) => document.querySelector(s);
 const fill = (node, ...kids) => node.replaceChildren(...kids.flat().filter((k) => k != null));
 const el = (tag, attrs = {}, ...kids) => {
@@ -18,7 +21,7 @@ const state = { fxColor: localStorage.getItem('fxkleur') !== '0', sys: null, cmp
   live: false, liveSent: null, liveCount: 0, view: 'memory',
   ex4ch: +(localStorage.getItem('ex4ch') || 1) };
 const SEND_PAUSE_MS = 50;
-const VERSIE = '15 Dec 2026'; // zichtbaar in de kop: oude pagina = niet herladen
+const VERSIE = '16 Dec 2026'; // zichtbaar in de kop: oude pagina = niet herladen
 const FX_LABEL = ['FX1', 'FX2', 'FX3', 'FX4'];
 
 function status(msg, kind = '') {
@@ -41,6 +44,7 @@ async function init() {
   state.mapping = await (await fetch('mapping.json')).json();
   $('#file').addEventListener('change', async (e) => {
     const f = e.target.files[0];
+    if (f) track('syx_opened');
     if (f) loadBytes(new Uint8Array(await f.arrayBuffer()), f.name);
     e.target.value = '';
   });
@@ -170,6 +174,7 @@ function startMemDrag(e, nav, b, from) {
       const lo = Math.min(from, to), hi = Math.max(from, to);
       for (let k = lo; k <= hi; k++) { status(`Reading memories before moving: ${ex4.memLabel(k)}…`, 'busy'); await ensureLoaded(k); }
       ex4.moveMemory(state.dump, from, to);
+      track('memory_moved');
       state.mem = to;
       const [a, z] = to > from ? [from + 1, to] : [to, from - 1];
       status(`${ex4.memLabel(from)} is now at ${ex4.memLabel(to)}; ${a === z ? ex4.memLabel(a) : `${ex4.memLabel(a)}–${ex4.memLabel(z)}`} moved one place ${to > from ? 'up' : 'down'}. ` +
@@ -422,6 +427,7 @@ function confirmSysWrite(f, v) {
     h.textContent = titel;
     sysPend = null;
     if (dlg.returnValue !== 'ok') { status(`${f.name}: cancelled. Nothing was sent.`); render(); return; }
+    track('system_changed', { field: f.name });
     try {
       state.out.send(m.msg);
       await new Promise((r) => setTimeout(r, 300));
@@ -468,14 +474,17 @@ function openMemTool(n) {
     try {
       await ensureLoaded(n); await ensureLoaded(t); // beide vers van het pedaal
       const d = state.dump;
+      if (action === 'compare') track('memories_compared');
       if (action === 'compare') { state.cmp = { a: n, b: t }; state.view = 'compare'; render(); return; }
       if (action === 'copy') {
         if (memChanged(t) && !confirm(`${ex4.memLabel(t)} has unsent changes. Overwrite anyway?`)) return;
         ex4.copyMemory(d, n, t);
+        track('memory_copied');
         state.mem = t;
         status(`${ex4.memLabel(n)} copied to ${ex4.memLabel(t)} (not sent yet: click “Send to EX-4”).`, 'ok');
       } else {
         ex4.swapMemories(d, n, t);
+        track('memory_swapped');
         status(`${ex4.memLabel(n)} and ${ex4.memLabel(t)} swapped (not sent yet: send both with “Send to EX-4”).`, 'ok');
       }
       render();
@@ -585,6 +594,13 @@ function onSwitch(on, set, extra = {}) {
   return el('button', { class: 'toggle', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-pressed': on ? 'true' : 'false',
     onclick: () => set(!on), ...extra }, el('span', { class: 'tlabel' }, on ? 'ON' : 'OFF'));
 }
+/** Gekozen subtype van een effect (TYPE / WAH TYPE / MODE), bv. DELAY → ANALOG; null als het effect er geen heeft. */
+function subtypeOf(d, n, i, m, type) {
+  const specs = ex4.paramSpecs(m, type);
+  const sp = specs?.find((x) => ['TYPE', 'WAH TYPE', 'MODE'].includes(x.name) && Array.isArray(x.values));
+  if (!sp) return null;
+  try { return sp.values[ex4.readRaw(d, n, i, sp)] ?? null; } catch { return null; }
+}
 function chainRow(d, n, m) {
   let ids;
   try { ids = ex4.chainList(d, n).filter((x) => x >= 1 && x <= 8); } catch { ids = [5, 1, 2, 3, 4, 6, 7, 8]; }
@@ -596,20 +612,28 @@ function chainRow(d, n, m) {
     const on = info ? info.on : grpOn(d, n, key);
     const rgb = fx != null ? fxRgb(m, info.type) : key === 'S/R' ? 'var(--accent)' : null;
     const setOn = blockSetter(d, n, key);
+    const name = info ? ex4.typeName(m, info.type) : { NS1: 'NOISE SUPP.', NS2: 'NOISE SUPP.', FV: 'VOLUME', 'S/R': 'FX LOOP' }[key];
+    const sub = info ? subtypeOf(d, n, fx, m, info.type) : null;
+    const kind = fx != null ? 'fxp' : key === 'FV' ? 'fv' : 'util';
     const t = el('div', {
-      class: 'tile' + (on ? ' on' : '') + (sel === key ? ' sel' : '') + (fx == null ? ' small' : '') + (rgb ? ' tinted' : ''),
+      class: `tile ${kind}` + (on ? ' on' : '') + (sel === key ? ' sel' : '') + (rgb ? ' tinted' : ''),
       style: rgb ? `--fxc: ${rgb}` : null, role: 'button', tabindex: 0, 'aria-pressed': sel === key ? 'true' : 'false',
       'data-id': id, 'data-fx': fx ?? undefined, 'data-sr': key === 'S/R' ? '' : undefined, 'data-place': id >= 5 && id <= 7 ? id : undefined,
       title: fx != null ? 'Click to edit, drag to change the order' : 'Click to edit, drag to choose its position in the chain',
       onclick: () => { if (Date.now() - dragEnd < 300) return; state.block = key; render(); },
       onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === t) { e.preventDefault(); state.block = key; render(); } },
-      onpointerdown: (e) => { if (e.button === 0 && !e.target.closest('.tsw')) startTileDrag(e, d, n, t, id); },
+      onpointerdown: (e) => { if (e.button === 0 && !e.target.closest('.pedal')) startTileDrag(e, d, n, t, id); },
     },
+      // FX = compact pedaaltje (LED, naamplaatje met subtype, voetschakelaar); NS/S/R = klein hulpblokje met ronde schakelaar;
+      // FV = volumepedaal (wipplaat, geen aan/uit)
       el('span', { class: 'tiletop' }, el('span', { class: 'grip', 'aria-hidden': 'true' }), el('span', { class: 'slot' }, key),
-        setOn ? el('button', { class: 'tsw', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': `${key} on/off`,
-          title: on ? 'Turn off' : 'Turn on', onclick: (e) => { e.stopPropagation(); setOn(!on); render(); } })
-          : el('span', { class: 'led' })),
-      el('span', { class: 'tname' }, info ? ex4.typeName(m, info.type) : { NS1: 'NOISE SUPP.', NS2: 'NOISE SUPP.', FV: 'FOOT VOLUME', 'S/R': 'EFFECTS LOOP' }[key]));
+        kind !== 'fv' ? el('span', { class: 'led', 'aria-hidden': 'true' }) : null),
+      kind === 'fxp' ? el('span', { class: 'plate', title: sub ? `${name} · ${sub}` : name },
+        el('span', { class: 'tname' }, name), sub ? el('span', { class: 'tsub' }, sub) : null)
+        : el('span', { class: 'tname' }, name),
+      kind === 'fv' ? el('span', { class: 'treadle', title: 'Foot volume: no on/off, the treadle sets the volume' })
+        : setOn ? el('button', { class: 'pedal', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': `${key} on/off`,
+          title: on ? `Turn ${key} off` : `Turn ${key} on`, onclick: (e) => { e.stopPropagation(); setOn(!on); render(); } }) : null);
     return t;
   };
   const st = ex4.getStructure(d, n);
@@ -864,6 +888,7 @@ function confirmSrMode(v) {
   dlg.addEventListener('close', async () => {
     h.textContent = titel;
     if (dlg.returnValue !== 'ok') { status('S/R MODE: cancelled. Nothing was sent.'); return; }
+    track('sr_mode_changed');
     state.out.send(msg);
     await new Promise((r) => setTimeout(r, 400));
     await readSrMode();
@@ -945,6 +970,7 @@ function favSelect(d, n, i, m) {
       if (v === 'manage') { state.panel = 'Favorites'; render(); return; }
       const f = favs[v];
       if (!f) return;
+      track('favorite_applied');
       try { ex4.applyFx(d, n, i, f); status(`${FX_LABEL[i]}: favorite “${f.name}” applied (not sent yet).`, 'ok'); }
       catch (err) { status(err.message, 'err'); }
       render();
@@ -1039,8 +1065,10 @@ function favBar() {
 }
 
 /** Kleur van het effecttype zoals het pedaal ze toont (ex4-kleuren.json, paletwaarden), alleen met „Effectkleuren”. */
+/** Kleur per effecttype, zoals op het pedaal. */
+const FX_RGB = {"COMPRESSOR":"#0000FF","LIMITER":"#0000FF","SLOW GEAR":"#7B68EE","BASS SLOW GEAR":"#7B68EE","PITCH SHIFT":"#4682B4","HARMONIST":"#4682B4","OCTAVE":"#BDB76B","BASS OCTAVE":"#BDB76B","HEAVY OCT":"#BDB76B","S-BEND":"#7B68EE","PEDAL BEND":"#7B68EE","TUNE DOWN":"#7B68EE","DEFRETTER":"#7B68EE","BASS DEFRETTER":"#7B68EE","AC. GTR SIM":"#BDB76B","AC RESO":"#BDB76B","AC BASS":"#BDB76B","SITAR SIM":"#7B68EE","GUITAR SYNTH":"#7B68EE","BASS SYNTH":"#7B68EE","OD/DS":"#FFFF00","PARA EQ":"#00FF00","GEQ":"#00FF00","ENHANCER":"#0000FF","TOUCH WAH":"#BDB76B","BASS TOUCH WAH":"#BDB76B","AUTO WAH":"#BDB76B","WAH":"#7B68EE","ENV FILTER":"#7B68EE","FEEDBACKER":"#7B68EE","HUMANIZER":"#BDB76B","CHORUS":"#87CEEB","FLANGER":"#8A2BE2","BASS FLANGER":"#8A2BE2","PHASER":"#00FF00","BASS PHASER":"#00FF00","SCRIPT PH":"#00FF00","CLASSIC-VIBE":"#228B22","ROTARY":"#BDB76B","VIBRATO":"#87CEEB","TREMOLO":"#228B22","PAN":"#00FF00","RING MOD":"#228B22","SLICER":"#228B22","DELAY":"#FFFFFF","REVERB":"#FF69B4"};
 function fxRgb(m, type) {
-  return null;
+  return FX_RGB[ex4.typeName(m, type)] ?? null;
 }
 function fxCard(d, n, i, m, big = false) {
   const fx = ex4.getFx(d, n, i);
@@ -1060,7 +1088,7 @@ function fxCard(d, n, i, m, big = false) {
         el('span', { class: 'tlbl' }, 'EFFECT'), types.find((t) => t.code === fx.type)?.name ?? '?', el('span', { class: 'muted' }, ' ▾')),
       el('span', { class: 'grow' }),
       favSelect(d, n, i, m)),
-    open ? typePicker(m, types, fx.type, (code) => { ex4.setFxType(d, n, i, code); state.picker = null; render(); }) : null,
+    open ? typePicker(m, types, fx.type, (code) => { ex4.setFxType(d, n, i, code); track('fx_type_changed', { type: ex4.typeName(m, code) }); state.picker = null; render(); }) : null,
     specs
       ? knobPages(specs.map((s) => knobCell(s, ex4.readRaw(d, n, i, s), (v) => ex4.writeRaw(d, n, i, s, v))))
       : el('p', { class: 'small muted' }, 'The parameters of this type have not been mapped yet.'),
@@ -1363,10 +1391,12 @@ async function saveSystem() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     status(`SYSTEM backup saved (${parts.length} blocks).`, 'ok');
+    track('system_backup_saved');
   } catch (err) { status(`SYSTEM backup: ${err.message}`, 'err'); }
 }
 
 function saveSyx() {
+  track('syx_saved');
   const stamp = localStamp();
   const base = state.fileName.replace(/\.syx$/i, '').replace(/^\d{8}-\d{6}_/, '');
   const blob = new Blob([state.dump.toBytes()], { type: 'application/octet-stream' });
@@ -1377,10 +1407,10 @@ function saveSyx() {
 
 // ---------- MIDI ----------
 async function connectMidi() {
-  if (!navigator.requestMIDIAccess) { status('This browser does not support Web MIDI. Use Chrome or Edge.', 'err'); return; }
+  if (!navigator.requestMIDIAccess) { track('midi_unavailable', { reason: 'no_webmidi' }); status('This browser does not support Web MIDI. Use Chrome or Edge.', 'err'); return; }
   try {
     state.midi = await navigator.requestMIDIAccess({ sysex: true });
-  } catch (err) { status(`No MIDI access: ${err.message}`, 'err'); return; }
+  } catch (err) { track('midi_unavailable', { reason: 'denied' }); status(`No MIDI access: ${err.message}`, 'err'); return; }
   const find = (map) => [...map.values()].find((p) => /ex-4/i.test(p.name));
   state.out = find(state.midi.outputs) || null;
   state.input = find(state.midi.inputs) || null;
@@ -1389,6 +1419,7 @@ async function connectMidi() {
   $('#sysbackup').disabled = !(state.input && state.out);
   $('#live').disabled = !(state.input && state.out);
   $('#midi').textContent = state.out ? 'MIDI connected' : 'MIDI: no EX-4';
+  track('midi_connected', { ex4_found: !!state.out });
   status(state.out ? `Connected: ${state.input?.name} / ${state.out.name}` : 'No EX-4 port found.', state.out ? 'ok' : 'err');
   render();
   if (state.out && state.input) { await readNames(); await readSrMode(); }
@@ -1497,6 +1528,7 @@ function confirmRead() {
   dlg.showModal();
   dlg.addEventListener('close', () => {
     if (dlg.returnValue !== 'ok') { status('Reading cancelled. Nothing was sent.'); return; }
+    track('range_read');
     const { from, to } = readRange();
     readMemories(ex4.memoryRequests(from, to), from, to); // exact de lijst uit het venster
   }, { once: true });
@@ -1571,6 +1603,7 @@ async function toggleLive() {
   dlg.showModal();
   dlg.addEventListener('close', async () => {
     if (dlg.returnValue !== 'ok') { status('Live cancelled. Nothing was sent.'); return; }
+    track('live_started');
     const from = +$('#live-from').value;
     state.liveFrom = from >= 1 && from <= 128 ? from : 1;
     let parts;
@@ -1628,6 +1661,7 @@ function confirmStore() {
   dlg.showModal();
   dlg.addEventListener('close', async () => {
     if (dlg.returnValue !== 'ok') { status('Storing cancelled. Nothing was sent.'); return; }
+    track('memory_stored');
     const n = +$('#store-to').value;
     let msgs;
     try { msgs = ex4.storeMessages(state.dump, n); } catch (err) { status(err.message, 'err'); return; }
@@ -1678,6 +1712,7 @@ function confirmSend() {
   dlg.addEventListener('close', async () => {
     if (dlg.returnValue !== 'ok') { status('Sending cancelled. Nothing was sent.'); return; }
     await sendMessages(msgs, U);
+    track('memory_sent');
     for (const a of d.mem.keys()) if (a >= lo && a < hi) d.orig.set(a, d.mem.get(a)); // verstuurd = niet meer gewijzigd
     await reloadMemory(n);
     render();
@@ -1721,6 +1756,7 @@ function confirmSendAll() {
   dlg.showModal();
   dlg.addEventListener('close', async () => {
     if (dlg.returnValue !== 'ok') { status('Sending cancelled. Nothing was sent.'); return; }
+    track('memories_sent_all', { count: plan.length });
     for (const [i, p] of plan.entries()) {
       await sendMessages(p.msgs, `${ex4.memLabel(p.k)} (${i + 1}/${plan.length})`);
       for (const a of d.mem.keys()) if (a >= p.lo && a < p.hi) d.orig.set(a, d.mem.get(a)); // verstuurd = niet meer gewijzigd
